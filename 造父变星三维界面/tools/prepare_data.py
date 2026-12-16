@@ -205,6 +205,14 @@ def main():
     mx, my, mz = galactic_to_cartesian(ml, mb, md)
     norm_err = float(np.max(np.abs(np.sqrt(mx**2 + my**2 + mz**2) - md)))
     assert norm_err < 1e-9, f"直角坐标投影不自洽: {norm_err}"
+    # 上面是「全精度」投影自洽性，只属于管线内部校验。写进 JSON 的 x/y/z 会被
+    # r3()/r2() 截断到 2~3 位小数，因此界面使用者实际能复算出来的是「截断后」的
+    # 闭合误差（kpc 量级 1e-3），比全精度值大 9 个数量级。两者必须分别记录，
+    # 否则 meta.closure_err 会误导读者以为发布数据有 1e-12 的精度。
+    _x3, _y3, _z3 = (np.asarray(r2(v), dtype=float) for v in (mx, my, mz))
+    _d3 = np.asarray(r2(md), dtype=float)
+    norm_err_out = float(np.max(np.abs(np.sqrt(_x3**2 + _y3**2 + _z3**2) - _d3)))
+    assert norm_err_out < 2e-3, f"截断后坐标闭合误差超限: {norm_err_out}"
 
     # 消光导致的距离膨胀倍数：d_G / d_W，换算成等效 A_G = 5 log10(比值)
     ratio_dg_dw = np.divide(md_g, md, out=np.full_like(md, np.nan), where=md > 0)
@@ -222,6 +230,7 @@ def main():
             "n_main": int(len(merged)),
             "n_near": int(len(good)),
             "closure_err": round(norm_err, 12),
+            "closure_err_published": round(norm_err_out, 9),
             "main_distance": "Wesenheit 周光测距（W = G − 1.90(BP−RP)，LMC 两模式标定 + 距离模数18.477校准）",
             "near_distance": "视差测距 1000/parallax",
             "amp_range": [amp_lo, amp_hi],
@@ -301,7 +310,8 @@ def main():
         print(f"[统计] PL标定 {e['tag']}: N={e['n']} 原始点={len(e['logp'])} "
               f"M_G={e['slope']}·logP{e['intercept']:+.3f} R2={e['r2']} "
               f"P={e['period_min']}~{e['period_max']} d")
-    print(f"[校验] 直角坐标闭合误差 max={norm_err:.2e} kpc")
+    print(f"[校验] 直角坐标闭合误差（全精度）max={norm_err:.2e} kpc")
+    print(f"[校验] 直角坐标闭合误差（写入 JSON 的 3 位小数口径）max={norm_err_out:.2e} kpc")
     print(f"[校验] 银道范围 l: {ml.min():.1f}~{ml.max():.1f}  b: {mb.min():.1f}~{mb.max():.1f}")
 
 

@@ -152,7 +152,10 @@
       x: 0.02, y: 0.97, xref: 'paper', yref: 'paper', showarrow: false,
       align: 'left', xanchor: 'left', yanchor: 'top',
       text: (RED ? '中位比 ' + fmt(RED.ratio_median, 2) + ' 倍 · ' : '') +
-            '仅含两侧均 &lt;100 kpc 的 ' + xs.length.toLocaleString('en-US') + ' 颗',
+            '绘制 ' + xs.length.toLocaleString('en-US') + ' 颗' +
+            // skipped 原来只累加从不输出：图上既没画、也没说明为什么少，
+            // 读者会以为这就是全样本。补上被截掉的颗数与原因。
+            (skipped ? '（另有 ' + skipped.toLocaleString('en-US') + ' 颗超出 100 kpc 或距离非正，未绘制）' : ''),
       font: { size: 9, color: '#7f8ea8' }
     }];
     Plotly.newPlot('ratioScatter', traces, lay, { displayModeBar: false, responsive: true });

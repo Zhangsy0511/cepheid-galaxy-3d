@@ -18,7 +18,11 @@
       bvR: [3.20, 5.45], MR: [-1.03, 2.11], PR: [4.32, 31.09] }
   ];
 
-  var AMP_MAG = 0.40;        // 光变幅度 mag
+  // 光变幅度：原来硬编码 0.40 mag，与数据实际的 amp（p5–p95 = 0.160–0.960 mag，
+  // 中位约 0.45）不符，等于给所有恒星配了一条同样振幅的曲线。改为按数据分位
+  // 定标并保留 0.40 作为兜底：数据缺失时退化回原行为，不至于空白。
+  var AMP_LO = 0.16, AMP_MID = 0.45, AMP_HI = 0.96;
+  var AMP_MAG = 0.40;        // 兜底值（数据缺失时使用）
   var AMP_RAD = 0.04;        // 半径相对变化 δR/R
   var M_REF = -1.5;
   var BR_LO = 0.70, BR_HI = 5.45;
@@ -59,6 +63,16 @@
     var relN = $('relNearN'); if (relN) relN.textContent = near.P.length;
     plLogP = near.P.map(function (p) { return Math.log10(p); });
     plMG = near.G.map(function (g, i) { return g - 5 * Math.log10(Math.max(near.d[i], 1e-3) * 100); });
+    // 用近距层真实的视星等振幅标定脉动幅度：cepheid 样本 amp 的 p5–p95
+    // 正好是 0.160–0.960 mag，与 meta.amp_range 一致；取中位 0.45 作为「典型」
+    // 振幅，再让不同预设按各自的 M、P 在区间内取值（见 ampOf）。
+    if (near.amp && near.amp.length) {
+      var a = near.amp.slice().sort(function (x, y) { return x - y; });
+      var q = function (f) { return a[Math.min(a.length - 1, Math.floor((a.length - 1) * f))]; };
+      AMP_LO = Math.max(0.01, q(0.05));
+      AMP_MID = q(0.50);
+      AMP_HI = q(0.95);
+    }
   })();
 
   function initPLPlot() {
@@ -201,6 +215,10 @@
     var m = state.M + 5 * Math.log10(state.d) + 10;
     outMmag.textContent = fmt(m).replace('-', '−') + ' mag';
     outBV.textContent = fmt(state.bv) + ' mag';
+    // 光变幅度原来是 HTML 里写死的 0.40 mag，与曲线、动画脱钩；改为实时写入，
+    // 三个地方（读数、曲线、脉动）从此共用同一来源
+    var ampEl = document.getElementById('outAmp');
+    if (ampEl) ampEl.textContent = fmt(ampOf(state.M, state.P), 2).replace('-', '−') + ' mag';
     outMass.textContent = state.preset.mass + ' M☉';
     deriveRadius();
     outRadius.textContent = fmt(state.derivedR, 1) + ' R☉';
@@ -419,26 +437,42 @@
     tempGrad.style.background = 'linear-gradient(90deg,' + stops.join(',') + ')';
   }
 
+  // 单颗恒星的光变幅度：在 [AMP_LO, AMP_HI] 内定位。
+  // 造父变星的光变幅度主要随周期变长而增大（长周期 = 更亮、包层更疏松 = 脉动
+  // 位移更大），所以用 logP 做主映射，比单用 M 更接近物理观测。M 与 logP 本由
+  // 周光关系强相关，单独用 M 会让暗端几档挤在同一个值上（实测金黄与橙红会
+  // 一起触底成 0.23），这在演示页上表现为「换了类型但曲线没变」，正是原来
+  // 硬编码 0.40 的同一个毛病换了个形式。
+  // 用近距样本 PL_SLOPE / PL_INTER 对应的 P 区间定标，超出区间两端夹取。
+  var AMP_LOG_P_LO = Math.log10(1.5), AMP_LOG_P_HI = Math.log10(40);
+  function ampOf(m, P) {
+    if (!(AMP_HI > AMP_LO)) return AMP_MAG;
+    var lp = (P && P > 0) ? Math.log10(P) : Math.log10(1.5) + (M_REF - m) / PL_SLOPE;
+    var t = clamp((lp - AMP_LOG_P_LO) / (AMP_LOG_P_HI - AMP_LOG_P_LO), 0, 1);
+    return AMP_LO + t * (AMP_HI - AMP_LO);
+  }
+
   // 单周期光变曲线：横轴相位 0→1，纵轴相对亮度；白点标记当前相位
   var lcCtx = null;
   function drawLightCurve(phi) {
     if (!lcCanvas) return;
     if (!lcCtx) lcCtx = lcCanvas.getContext('2d');
+    var amp = ampOf(state.M, state.P);
     var g = lcCtx, W = lcCanvas.width, H = lcCanvas.height;
     g.clearRect(0, 0, W, H);
-    var fMin = Math.pow(10, -0.4 * AMP_MAG), fMax = Math.pow(10, 0.4 * AMP_MAG);
+    var fMin = Math.pow(10, -0.4 * amp), fMax = Math.pow(10, 0.4 * amp);
     g.strokeStyle = 'rgba(58,77,114,0.45)'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(0, H - 12); g.lineTo(W, H - 12); g.stroke();
     function yOf(f) { return H - 12 - (f - fMin) / (fMax - fMin) * (H - 26); }
     g.strokeStyle = '#4a86e8'; g.lineWidth = 1.6; g.beginPath();
     for (var i = 0; i <= 64; i++) {
       var ph = i / 64;
-      var f = Math.pow(10, -0.4 * AMP_MAG * Math.cos(2 * Math.PI * ph));
+      var f = Math.pow(10, -0.4 * amp * Math.cos(2 * Math.PI * ph));
       var x = ph * W, y = yOf(f);
       i ? g.lineTo(x, y) : g.moveTo(x, y);
     }
     g.stroke();
-    var f0 = Math.pow(10, -0.4 * AMP_MAG * Math.cos(2 * Math.PI * phi));
+    var f0 = Math.pow(10, -0.4 * amp * Math.cos(2 * Math.PI * phi));
     g.fillStyle = '#ffd27a';
     g.beginPath(); g.arc(phi * W, yOf(f0), 3.2, 0, 2 * Math.PI); g.fill();
   }
@@ -451,7 +485,8 @@
 
     var phi = state.phase % 1;
     var cos = Math.cos(2 * Math.PI * phi);
-    var pulFlux = Math.pow(10, -0.4 * AMP_MAG * cos);
+    var amp = ampOf(state.M, state.P);
+    var pulFlux = Math.pow(10, -0.4 * amp * cos);
     var relL = clamp(Math.pow(10, -0.4 * (state.M - M_REF)), 0.5, 1.4);
     var geoFlux = 1 / (state.d * state.d);
     var geoVis = clamp(Math.pow(geoFlux, 0.3), 0.55, 1);

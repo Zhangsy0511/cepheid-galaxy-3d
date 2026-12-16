@@ -183,7 +183,7 @@
         <div class="item"><div class="k">质量</div><div class="v" id="outMass">—</div></div>
         <div class="item"><div class="k">半径</div><div class="v" id="outRadius">—</div></div>
         <div class="item"><div class="k">视亮度（相对 1 kpc）</div><div class="v" id="outFlux">—</div></div>
-        <div class="item"><div class="k">光变幅度</div><div class="v" id="outAmp">0.40 mag</div></div>
+        <div class="item"><div class="k">光变幅度</div><div class="v" id="outAmp">—</div></div>
       </div>
 
       <div class="block curve-block">
@@ -206,7 +206,7 @@
 
   <footer>
     <b>距离模数：</b><code>m = M + 5·log₁₀(d/kpc) + 10</code>；视亮度相对 1 kpc 按平方反比 <code>(1/d)²</code> 衰减，盘面呈现亮度随视亮度同步减弱，远距离叠加轻微消光红化；距离只改变观测呈现，不改变恒星本身的表面温度、纹理与大小。
-    <b>脉动口径：</b>周期 P 内亮度按 0.40 mag 幅度正弦变化，半径相对变化约 4%，表面色温同步小幅振荡；颜色由色指数 BP−RP 映射（蓝白偏热 → 橙红偏冷）。
+    <b>脉动口径：</b>周期 P 内亮度按该星的光变幅度正弦变化（幅度取自近距层 amp 分布的 p5–p95 = 0.16–0.96 mag，按绝对星等在区间内定位，读数面板实时显示；不再是全样本共用的固定值），半径相对变化约 4%，表面色温同步小幅振荡；颜色由色指数 BP−RP 映射（蓝白偏热 → 橙红偏冷）。
     <b>两模式对照：</b>右下图为 LMC 同距离标定样本，基频横轴用 <code>pf</code>、一阶泛音用实测 <code>p1_o</code>，两条拟合线各自独立；两样本共用距离模数 18.477，此处保留<b>未改正的 G 波段口径</b>，只作模式差异对照，不参与本页 M 与距离联动。三维页主层已改用 Wesenheit 消光改正口径（见「消光改正」页），两页的距离不能直接对比。
     <b>样本与示意：</b>近距层 <span id="relNearN">—</span> 颗视差测距经典造父变星，类型分段与 M / P 中位、分位区间均取自该样本统计；质量为典型造父变星示意值，半径按 <code>L = 4πR²σT⁴</code> 相对所选预设基线示意联动（R ∝ √L / T²）；勾选「锁定周光关系」时 M 由近距样本独立拟合 <code>M = −1.93·log₁₀P + 0.13</code> 推得，本页面不做新的周光关系拟合，仅作直观演示。
   </footer>

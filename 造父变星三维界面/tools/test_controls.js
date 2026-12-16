@@ -54,11 +54,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const lowExpect = await ev(`window.CEPHEID_DATA.meta.reddening.low_after`);
   check('低可靠性层显示', c === lowExpect, '>100kpc 点数 ' + c + ' / 期望 ' + lowExpect);
 
-  // D Z 夸张
+  // D Z 夸张：必须是「相对关闭状态」真的放大 5 倍，且不越过封顶。
+  // 原来只断言 z > 0.3，而关闭状态本身就可能是 0.28，勾选后 0.347 也能过 ——
+  // 于是「点开却看不出变化」这个 bug 一直没被测试发现。改为测比值。
+  const zOff = await ev(`(function(){var c=document.getElementById('zexag');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));return 'ok';})()`);
+  await sleep(500);
+  const zA = parseFloat(await ev(`JSON.stringify(document.getElementById('view3d').layout.scene.aspectratio.z)`));
   await ev(`(function(){var c=document.getElementById('zexag');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));return 'ok';})()`);
   await sleep(500);
-  const d = await ev(`JSON.stringify(document.getElementById('view3d').layout.scene.aspectratio)`);
-  check('Z 夸张 ×5', /"z":/.test(d) && parseFloat(JSON.parse(d).z) > 0.3, 'aspectratio ' + d);
+  const zB = parseFloat(await ev(`JSON.stringify(document.getElementById('view3d').layout.scene.aspectratio.z)`));
+  // 封顶 1.9：未触顶时应严格是 5 倍，触顶后必须显著大于关闭值
+  const ratio = zB / zA;
+  const capped = Math.abs(zB - 1.9) < 1e-6;
+  check('Z 夸张 ×5', zB > zA && (capped ? ratio > 2 : Math.abs(ratio - 5) < 0.05),
+        'off=' + zA + ' on=' + zB + ' ratio=' + ratio.toFixed(2) + (capped ? ' (已封顶 1.9)' : ''));
 
   // E 视角预设：俯视（相机眼位为 EYE_SCALE=1.55 的归一化坐标，断言轴向后只检查量级）
   await ev(`document.getElementById('camTop').click();'ok'`);

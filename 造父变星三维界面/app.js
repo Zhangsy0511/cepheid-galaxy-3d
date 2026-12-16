@@ -61,10 +61,14 @@
 
   // eye 为场景归一化坐标（模长 = EYE_SCALE），与数据范围无关
   // 对称排列：斜视看整体、俯视看盘面、看翘曲沿 X 轴（屏幕横轴=Y、纵轴=Z）、侧视沿 Y 轴（屏幕横轴=X）
+  // 看翘曲必须给一个「几乎贴平盘面」的仰角：仰角过高会被俯视分量淹没，
+  // 翘曲在屏幕纵向只剩 sin(仰角) 的分量。原来 z=0.247 对应约 9°，横轴
+  // 又被 X 轴方向吃掉大半，实测几乎看不出 l≈90°/270° 两侧的 ±z 翻转。
+  // 改为 z=0.10（约 4°），屏幕横轴基本落在 Y 上，翘曲才立得起来。
   var CAM = {
     oblique: { eye: { x: 0.961, y: -0.961, z: 0.745 }, up: { x: 0, y: 0, z: 1 } },
     top:     { eye: { x: 0, y: 0, z: EYE_SCALE },      up: { x: 0, y: 1, z: 0 } },
-    warp:    { eye: { x: 1.532, y: 0, z: 0.247 },      up: { x: 0, y: 0, z: 1 } },
+    warp:    { eye: { x: 1.560, y: 0, z: 0.100 },      up: { x: 0, y: 0, z: 1 } },
     side:    { eye: { x: 0, y: -EYE_SCALE, z: 0.10 },  up: { x: 0, y: 0, z: 1 } }
   };
 
@@ -157,11 +161,21 @@
     ];
   }
 
+  // z 轴纵横比。aspectratio 是「视觉」比例，与坐标轴取值区间无关，
+  // 因此直接取 zexag 就是「Z 方向夸张 N 倍」的字面含义。
+  // 旧实现乘的是 (zspan/span) ——默认 40 kpc 时约 0.11，于是
+  // 勾选「Z 夸张 ×5」实际只有 0.56 倍，比关闭时（0.28）更接近 1，
+  // 夸张效果被完全淹没；这是「点开看翘曲却看不到翘曲」的直接原因。
+  // 上限 1.9 为经验值：再高会把 40 kpc 处正常的点云散布也一并拉长，
+  // 盘面反而糊成竖条、翘曲与噪声分不开。
+  function zRatio(span, zspan) {
+    var base = Math.max(MIN_ZRATIO, Math.min(1.0, zspan / span));
+    return Math.min(1.9, base * S.zexag);
+  }
+
   function layout3d() {
     var span = sceneSpan();
     var zspan = Math.max(2.2, S.dmax * 0.12);
-    // z 轴相对高度不低于 MIN_ZRATIO，否则 dmax 很大时盘面被压成一条线
-    var zr = Math.min(2.6, Math.max(MIN_ZRATIO, (zspan / span) * S.zexag));
     var xTitle = S.origin === 'gc' ? 'X · 朝向太阳 (l=0°) / kpc' : 'X · 指向银心 / kpc';
     return {
       margin: { l: 0, r: 0, t: 4, b: 0 },
@@ -177,7 +191,7 @@
         yaxis: axis('Y · l=90° 方向 / kpc', [-span, span]),
         zaxis: axis('Z · 北银极 / kpc', [-zspan, zspan]),
         aspectmode: 'manual',
-        aspectratio: { x: 1, y: 1, z: zr },
+        aspectratio: { x: 1, y: 1, z: zRatio(span, zspan) },
         camera: { eye: CAM[S.cam].eye, up: CAM[S.cam].up, center: { x: 0, y: 0, z: 0 } },
         annotations: refAnnotations(),
         dragmode: 'orbit'
@@ -688,7 +702,7 @@
     S.zexag = e.target.checked ? 5 : 1;
     var span = sceneSpan();
     var zspan = Math.max(2.2, S.dmax * 0.12);
-    Plotly.relayout(gd3d, { 'scene.aspectratio.z': Math.min(2.6, Math.max(MIN_ZRATIO, (zspan / span) * S.zexag)) });
+    Plotly.relayout(gd3d, { 'scene.aspectratio.z': zRatio(span, zspan) });
   });
 
   // 原点切换：银心（默认）/ 太阳。改动涉及坐标、span、相机、标注与俯视副图，整体重绘
@@ -703,7 +717,10 @@
         : '主视图 · 银道直角坐标（太阳为原点）';
     }
     if (capS) {
-      capS.textContent = S.origin === 'gc' ? 'X 朝向太阳 · Z 指向北银极' : 'X 指向银心 · Z 指向北银极';
+      // 只写 X 和 Z 会让读者以为 X 指向银心、Z 朝太阳，必须把三个方向写全
+      capS.textContent = S.origin === 'gc'
+        ? 'X 朝向太阳 · Y 朝 l=90° · Z 指向北银极'
+        : 'X 指向银心 · Y 朝 l=90° · Z 指向北银极';
     }
     var topCap = document.querySelectorAll('.subs .cap span')[2];
     if (topCap) {
