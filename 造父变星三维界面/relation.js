@@ -305,31 +305,29 @@
     var a = hash2(x0, yi), b = hash2(x1, yi), c = hash2(x0, yi + 1), d = hash2(x1, yi + 1);
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
-  // 低频偏置场：决定一块区域整体偏明还是偏暗，使细颗粒轻微成团
+  // 表面明暗场。造父变星的表面本质是「对流米粒组织」：大片细胞状亮斑
+  // 联成网状，暗的经纬间隙把它们分开，再叠一层很淡的高频颗粒。
+  // 原实现恰好相反——低频 x 方向只有 6 个周期、权重 0.65，其余全是逐像素
+  // 白噪声，于是主次颠倒，整体看上去就是「均匀铺了一层麻点」。
+  // 这里改成四层 octave：中低频（细胞亮斑，主导）> 中频（细胞轮廓）
+  // > 高频（细纹理，微量）。x 方向按贴图宽度取模，保证球面经度接缝无缝。
   function biasField(u, v) {
-    var PX = 6;
-    var a = vnoiseP(u * PX, v * 2.0, PX);
-    var b = vnoiseP(u * PX * 2, v * 4.0, PX * 2);
-    return a * 0.65 + b * 0.35;
+    var PX = 22;                                     // 横向约 22 个亮斑
+    var a = vnoiseP(u * PX, v * PX * 0.5, PX);       // 中低频：细胞亮斑
+    var b = vnoiseP(u * PX * 2, v * PX, PX * 2);     // 中频：细胞轮廓
+    var c = vnoiseP(u * PX * 4, v * PX * 2, PX * 4); // 高频：细纹理
+    var d = vnoiseP(u * PX * 8, v * PX * 4, PX * 8); // 特高频：极细一层
+    return a * 0.50 + b * 0.28 + c * 0.15 + d * 0.07;
   }
 
-  // 细颗粒调色板：5 档灰度 + 单峰权重（中间档最多，暗/亮尾稀少）。
-  // 档位间距原为 176/202/228/247/255（相邻差 26、26、19、8），在 512×256 纹理
-  // 贴到直径约 200px 的球面上时，一个 texel 只占约 0.4 px，高对比颗粒被压缩成
-  // 高频噪点，整颗星看上去像贴了层「高尔夫球麻点」。收紧到 34 个灰阶以内后，
-  // 细颗粒退为轻微的表面质感，球体本身的明暗过渡重新主导立体感。
-  var SPECKLE_LEVELS = [214, 226, 238, 247, 255];
-  var SPECKLE_WEIGHTS = [0.08, 0.26, 0.34, 0.24, 0.08];
-  function pickLevel(r) {
-    var acc = 0;
-    for (var k = 0; k < SPECKLE_LEVELS.length; k++) {
-      acc += SPECKLE_WEIGHTS[k];
-      if (r < acc) return k;
-    }
-    return SPECKLE_LEVELS.length - 1;
-  }
+  // 灰度档位：把低频明暗场映射到连续灰度，而不是逐像素抽档。
+  // 逐像素抽档相当于把白噪声灌进纹理，无论档距多小，视觉上都是均匀麻点；
+  // 改为让 biasField 主导灰度（亮斑 255 → 暗隙 214），每像素只再叠
+  // ±SPECKLE_JITTER 的细微扰动，颗粒感只作为表面质感的一层薄纱。
+  var SURFACE_DARK = 196, SURFACE_LIGHT = 255;
+  var SPECKLE_JITTER = 4;
 
-  // 细颗粒灰度纹理：逐像素按权重从 5 档调色板抽样；
+  // 表面灰度纹理：低频明暗场主导灰度，高频只作细微扰动；
   // 纹理保持灰度，表面色温由材质色乘入；同一张图同时作 map 与 emissiveMap
   function makeSurfaceTexture() {
     var W = 512, H = 256;
@@ -343,11 +341,16 @@
         // x 按贴图宽度取模环绕，接缝两侧列由同一组哈希生成，不产生竖缝
         var xw = ((x % W) + W) % W;
         var u = x / W, v = y / H;
-        var r = hash2(xw, y);
-        var bias = biasField(u, v);
-        // 低频偏置整体推移抽样档位（明区偏亮、暗区偏暗），随机分量保留细颗粒
-        var t = clamp(r + (bias - 0.5) * 0.6, 0, 1);
-        var shade = SPECKLE_LEVELS[pickLevel(t)];
+        var bias = biasField(u, v);            // 主控：大亮斑 → 暗隙
+        // 对明暗场做一次软化的 S 形压缩：把接近中值的地方推向两端，
+        // 亮斑之间才分得出清晰的暗隙，而不是糊成一片灰雾。
+        // 纯 S 曲线会重新制造高对比噪点，所以只在 0.5 附近做温和拉伸。
+        bias = clamp(0.5 + (bias - 0.5) * 1.45, 0, 1);
+        bias = bias * bias * (3 - 2 * bias);   // smoothstep，暗隙更收敛
+        var grain = hash2(xw, y) - 0.5;        // 点缀：逐像素微扰，不承担明暗
+        var shade = SURFACE_DARK + (SURFACE_LIGHT - SURFACE_DARK) * bias
+                  + grain * 2 * SPECKLE_JITTER;
+        shade = clamp(shade, 0, 255);
         var i = (y * W + x) * 4;
         img.data[i] = img.data[i + 1] = img.data[i + 2] = shade;
         img.data[i + 3] = 255;
@@ -405,7 +408,7 @@
     var rim = new THREE.PointLight(0x88aaff, 0.4, 20);
     rim.position.set(-2.5, -1, -2); scene.add(rim);
 
-    var geo = new THREE.SphereGeometry(1, 64, 48);
+    var geo = new THREE.SphereGeometry(1, 96, 64);
     var surfaceTex = makeSurfaceTexture();
     material = new THREE.MeshStandardMaterial({
       map: surfaceTex, emissiveMap: surfaceTex, roughness: 0.9, metalness: 0.0
