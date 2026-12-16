@@ -1,29 +1,38 @@
 # 造父变星三维银河系结构探索界面
 
-用 Gaia DR3 造父变星目录构建的离线交互式可视化，包含三个并列页面：
+用 Gaia DR3 造父变星目录构建的离线交互式可视化，包含三个并列页面（均位于 `造父变星三维界面/` 目录）：
 
 - **三维结构探索**（`index.html`）：三维主视图 + 四张二维副图联动，让使用者自行发现银河系盘面、翘曲与恒星分布结构。
 - **恒星与距离演示**（`relation.html`）：单颗恒星实体的 Three.js / WebGL 三维球体演示页，通过类型、绝对星等、周期、时间流速与距离控制，直观感受造父变星的脉动光变与距离效应。
 - **消光改正**（`reddening.html`）：说明主层距离为何必须扣尘埃消光、Wesenheit 组合星等怎么用，并用改正前后两组分布与逐颗收缩幅度验收改动。
 
-打开方式：双击任一 `.html` 即可运行，无需联网、无需安装。请保持 `plotly.min.js`、`three.min.js`、各 `.js` 与 `data/` 目录和 HTML 文件同级，顶部导航可在三个页面间切换。
+打开方式：进入 `造父变星三维界面/` 目录，双击任一 `.html` 即可运行，无需联网、无需安装。请保持 `plotly.min.js`、`three.min.js`、各 `.js` 与 `data/` 目录和 HTML 文件同级，顶部导航可在三个页面间切换。
 
-## 目录结构
+## 仓库布局
+
+| 路径 | 说明 |
+|---|---|
+| `造父变星三维界面/` | 界面工程：三页 HTML/JS、Plotly/three 离线库、界面数据集、数据管线与回归脚本 |
+| `cepheid_data/` | Gaia DR3 原始 CSV（`gaia_cepheid_dr3_full.csv`、`mw_dcep_pl_distance.csv`）与下载脚本 `download_data.py` |
+| `时空数据可视化案例分析-造父变星.docx` | 课程报告：案例分析 |
+| `造父变星可视化课程报告-数据准备阶段.docx` | 课程报告：数据准备阶段 |
+
+## 界面工程目录结构
 
 | 文件 / 目录 | 说明 |
 |---|---|
-| `index.html` | 三维页面骨架与样式（暗色主题、控件条、主三维视图 + 2×2 副图） |
-| `app.js` | 三维页面：数据派生、trace 构建、联动高亮、控件与相机预设 |
-| `relation.html` | 演示页面骨架（顶部导航、左侧恒星舞台、右侧控制区与读数面板、口径说明） |
-| `relation.js` | 演示页面：样本统计预设、Three.js WebGL 球体渲染、脉动动画、滑块 / 下拉联动 |
-| `reddening.html` | 消光改正说明页骨架（口径卡、四步操作、两张验收图、拟合参数表） |
-| `reddening.js` | 消光改正页：读 `meta.reddening` 填数字、画改正前后距离分布与逐颗收缩散点 |
-| `three.min.js` | Three.js r128 UMD 离线构建（约 589 KB），演示页三维球体渲染依赖，断网可用 |
-| `plotly.min.js` | Plotly 离线库（4.59 MB），保证断网可用 |
-| `data/cepheid_points.json` | 界面数据集（0.76 MB，主层含改正前后两套距离、近距层含 BP−RP 色指数） |
-| `data/cepheid_points.js` | 同一数据的 `window.CEPHEID_DATA` 封装，供 `file://` 下直接脚本加载（规避 fetch 的跨域限制） |
-| `tools/prepare_data.py` | 数据管线：从源 CSV 生成上述 JSON，含坐标变换与校验断言 |
-| `tools/*.js` | 自动化验证脚本（无头 Edge 截图、CDP 拖拽框选、柱体点击、控件与滑块断言） |
+| `造父变星三维界面/index.html` | 三维页面骨架与样式（暗色主题、控件条、主三维视图 + 2×2 副图） |
+| `造父变星三维界面/app.js` | 三维页面：数据派生、trace 构建、联动高亮、控件与相机预设 |
+| `造父变星三维界面/relation.html` | 演示页面骨架（顶部导航、左侧恒星舞台、右侧控制区与读数面板、口径说明） |
+| `造父变星三维界面/relation.js` | 演示页面：样本统计预设、Three.js WebGL 球体渲染、脉动动画、滑块 / 下拉联动 |
+| `造父变星三维界面/reddening.html` | 消光改正说明页骨架（口径卡、四步操作、两张验收图、拟合参数表） |
+| `造父变星三维界面/reddening.js` | 消光改正页：读 `meta.reddening` 填数字、画改正前后距离分布与逐颗收缩散点 |
+| `造父变星三维界面/three.min.js` | Three.js r128 UMD 离线构建（约 589 KB），演示页三维球体渲染依赖，断网可用 |
+| `造父变星三维界面/plotly.min.js` | Plotly 离线库（4.59 MB），保证断网可用 |
+| `造父变星三维界面/data/cepheid_points.json` | 界面数据集（0.76 MB，主层含改正前后两套距离、近距层含 BP−RP 色指数） |
+| `造父变星三维界面/data/cepheid_points.js` | 同一数据的 `window.CEPHEID_DATA` 封装，供 `file://` 下直接脚本加载（规避 fetch 的跨域限制） |
+| `造父变星三维界面/tools/prepare_data.py` | 数据管线：从源 CSV 生成上述 JSON，含坐标变换与校验断言 |
+| `造父变星三维界面/tools/*.js` | 自动化验证脚本（无头 Edge 截图、CDP 拖拽框选、柱体点击、控件与滑块断言） |
 
 ## 交互说明
 

@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """Download Gaia DR3 Cepheid catalog (vari_cepheid JOIN gaia_source) as CSV, then quick profile."""
+import pathlib
 import requests
 import pandas as pd
 
+HERE = pathlib.Path(__file__).resolve().parent
 TAP = "https://gea.esac.esa.int/tap-server/tap/sync"
 QUERY = (
     "SELECT c.source_id, c.type_best_classification, c.mode_best_classification, "
@@ -15,7 +17,7 @@ QUERY = (
     "FROM gaiadr3.vari_cepheid AS c "
     "JOIN gaiadr3.gaia_source AS g ON c.source_id = g.source_id"
 )
-OUT = r"C:\Users\张胜宇\Doubao\chats\2026-10-27\new-chat-1\cepheid_data\gaia_cepheid_dr3_full.csv"
+OUT = HERE / "gaia_cepheid_dr3_full.csv"
 
 params = {"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": QUERY}
 print("Downloading from Gaia TAP ...")
