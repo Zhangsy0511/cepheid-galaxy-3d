@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>造父变星三维银河系结构探索 · Gaia DR3</title>
+<style>
+  :root {
+    --bg: #0a0f1c;
+    --panel: #121a2c;
+    --panel-2: #0f1626;
+    --line: #1f2b44;
+    --text: #e8eefb;
+    --muted: #93a3bd;
+    --accent: #4a86e8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", "Segoe UI", sans-serif;
+  }
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+
+  header {
+    padding: 14px 20px 10px;
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .5px; }
+  header .sub { font-size: 12px; color: var(--muted); }
+  .topnav { display: flex; gap: 8px; margin-left: auto; }
+  .topnav a {
+    color: var(--muted); text-decoration: none; font-size: 12.5px;
+    padding: 4px 11px; border-radius: 6px; border: 1px solid transparent;
+  }
+  .topnav a.active { color: var(--text); background: #1b2740; border-color: var(--line); }
+  .topnav a:hover { color: var(--text); }
+
+  .controls {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 9px 20px; border-bottom: 1px solid var(--line);
+    background: var(--panel-2); font-size: 12.5px;
+  }
+  .controls .group { display: flex; align-items: center; gap: 7px; }
+  .controls label { color: var(--muted); cursor: pointer; user-select: none; }
+  .controls input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+  .controls input[type="range"] { width: 130px; accent-color: var(--accent); cursor: pointer; }
+  .controls button {
+    background: #1b2740; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 11px; font-size: 12.5px; cursor: pointer;
+    font-family: inherit; transition: background .15s;
+  }
+  .controls button:hover { background: #24345a; }
+  .controls button.active { background: #2f4d86; border-color: #3f6bb5; }
+  .val { color: var(--text); font-variant-numeric: tabular-nums; }
+  #selInfo { color: var(--muted); }
+  #selInfo.on { color: #7fd3a6; }
+
+  main {
+    flex: 1; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(430px, 1fr);
+    gap: 12px; padding: 12px; min-height: 0;
+  }
+  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; overflow: hidden; position: relative;
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .pane.main3d .panel { flex: 1; }
+  .cap {
+    font-size: 12px; color: var(--muted); padding: 6px 10px;
+    border-bottom: 1px solid var(--line); background: #0d1524;
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .cap b { color: #b9c9e4; font-weight: 600; }
+  .plot { flex: 1; min-height: 0; }
+  #view3d { min-height: 320px; }
+  /* Plotly 3D 的 trace 名称卡是一块硬编码的 80% 不透明白底矩形（不受 hoverlabel 控制），
+     暗色主题下会泛白、透出背后的星点；名称已并入主卡，这里直接隐藏该名称卡 */
+  #view3d g.hovertext > rect { display: none; }
+  #view3d g.hovertext text.name { display: none; }
+
+  .subs {
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+    gap: 12px; min-height: 0;
+  }
+  .hint {
+    font-size: 11.5px; color: var(--muted); padding: 7px 12px;
+    border-top: 1px solid var(--line); background: #0d1524;
+  }
+
+  footer {
+    font-size: 11.5px; color: var(--muted); padding: 8px 20px 12px;
+    border-top: 1px solid var(--line); line-height: 1.6;
+  }
+  footer b { color: #b9c9e4; font-weight: 600; }
+
+  @media (max-width: 1100px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 58vh auto; }
+    .subs { grid-template-rows: repeat(2, 260px); }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>造父变星三维银河系结构探索</h1>
+    <span class="sub">Gaia DR3 · 周光关系测距主样本 <span id="nMain">—</span> 颗 · 视差近距层 <span id="nNear">—</span> 颗 · 三副图刷选联动</span>
+    <nav class="topnav">
+      <a href="index.html" class="active">三维结构探索</a>
+      <a href="relation.html">恒星与距离演示</a>
+      <a href="reddening.html">消光改正</a>
+    </nav>
+  </header>
+
+  <div class="controls">
+    <div class="group">
+      <label>距离上限 <input type="range" id="dmax" min="10" max="100" step="5" value="40"></label>
+      <span class="val" id="dmaxVal">40 kpc</span>
+    </div>
+    <div class="group">
+      <label><input type="checkbox" id="showNear" checked> 近距层（视差测距）</label>
+      <label><input type="checkbox" id="showLow"> 低可靠性点（&gt;100 kpc，不受上限约束）</label>
+      <label><input type="checkbox" id="zexag"> Z 方向夸张 ×5</label>
+      <label><input type="checkbox" id="originGC" checked> 以银心为原点</label>
+    </div>
+    <div class="group">
+      <button id="camOblique" class="active">斜视</button>
+      <button id="camTop">俯视</button>
+      <button id="camWarp">看翘曲</button>
+      <button id="camSide">侧视</button>
+      <button id="clearSel">清除选择</button>
+      <span id="selInfo">未选择</span>
+    </div>
+  </div>
+
+  <main>
+    <section class="pane main3d">
+      <div class="panel">
+        <div class="cap"><b>主视图 · 银道直角坐标（银心为原点）</b><span>X 朝向太阳 · Z 指向北银极</span></div>
+        <div id="view3d" class="plot"></div>
+        <div class="hint">拖动旋转 · 滚轮缩放 · 悬停读取银经 l、银纬 b 与距离 d（kpc）</div>
+      </div>
+    </section>
+
+    <section class="pane subs">
+      <div class="panel">
+        <div class="cap"><b>距离分布</b><span>点击柱体筛选</span></div>
+        <div id="subHist" class="plot"></div>
+      </div>
+      <div class="panel">
+        <div class="cap"><b>银道面俯视 X–Y</b><span>银心为原点 · 框选筛选</span></div>
+        <div id="subTop" class="plot"></div>
+      </div>
+      <div class="panel">
+        <div class="cap"><b>垂直剖面 R–Z</b><span>银心距 R · 检验盘厚与翘曲</span></div>
+        <div id="subSide" class="plot"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <b>读图提示：</b>在任一二维副图中框选（俯视、剖面）或点击距离柱体，主视图会同步高亮对应恒星、其余点淡出。<b>坐标口径：</b>主视图与俯视副图默认以<b>银心为原点</b>，X 轴朝向太阳（l=0°）、Y 轴朝 l=90°、Z 轴朝北银极，太阳标在 (8.15, 0, 0)、银心在原点，两点之间画虚线、外圈是半径 8.15 kpc 的太阳轨道参考圈；取消“以银心为原点”可切回日心坐标（太阳为原点、X 指向银心），便于与 Gaia 等日心数据直读。剖面副图的横轴始终是银心距 R，与原点开关无关。<b>看翘曲：</b>盘的翘曲在 Y 方向（外盘 l≈90° 一侧抬高、l≈270° 一侧下沉），所以要看薯片形请按“看翘曲”——该视角沿 X 轴看向银心，屏幕横轴为 Y、纵轴为 Z；从 Y 方向看的“侧视”只能看到盘的厚度，看不到翘曲。<b>数据口径：</b>主层距离由 <b>Wesenheit 周光关系</b>推得（<code>W = G − 1.90 (BP−RP)</code>，LMC 两模式各自标定、距离模数 18.477 mag 校准，基频 R²=0.9605 / 泛音 R²=0.9641），等效扣除中位 <span id="agN">2.29</span> mag 的 <i>A</i><sub>G</sub>；近距层由视差 1000/π 独立推得，仅用于交叉校验，其周光图仍是未改正的 G 波段口径，对照说明见「消光改正」页。渲染坐标为上述直角坐标，分析仍以银道坐标 (l, b, d) 表达。<b>低可靠层口径：</b>灰色点为距离 &gt; 100 kpc 的 <span id="lowN">500</span> 颗源（G 波段未改正时为 <span id="lowBefore">—</span> 颗，改正后大幅收缩但仍残留伪远尾部），按定义固定显示、不受“距离上限”滑杆约束，因此会落在主视图坐标框之外，仅用于提示拟合外推区的分布。<b>点径与选中口径：</b>主视图与三张散点副图的点径都由光变幅度线性映射（p5–p95 = 0.160–0.960 mag）：主视图 1.7–5.6 px 并随场景跨度收紧，副图 1.2–3.6 px。选中只改颜色（未选中降到 6% 不透明度），不放大点径，主视图与副图表现一致。<b>两套周光斜率：</b>主层 <span id="nMainF">—</span> 颗的距离由 LMC 两模式 Wesenheit 关系（基频斜率 −3.292、泛音 −3.421）反推；演示页左图只画近距层 <span id="nNearF">—</span> 颗、距离来自视差，用该样本独立拟合的 −1.927 做交叉校验。两者样本、距离来源、消光处理都不同，不能互换或混用。
+  </footer>
+
+  <script src="plotly.min.js"></script>
+  <script src="data/cepheid_points.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>消光改正 · Wesenheit 口径说明 · Gaia DR3 造父变星</title>
+<style>
+  :root {
+    --bg: #0a0f1c;
+    --panel: #121a2c;
+    --panel-2: #0f1626;
+    --line: #1f2b44;
+    --text: #e8eefb;
+    --muted: #93a3bd;
+    --accent: #4a86e8;
+    --warm: #e08c3c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", "Segoe UI", sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column;
+  }
+
+  header {
+    padding: 14px 20px 10px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .5px; }
+  header .sub { font-size: 12px; color: var(--muted); }
+  .topnav { display: flex; gap: 8px; margin-left: auto; }
+  .topnav a {
+    color: var(--muted); text-decoration: none; font-size: 12.5px;
+    padding: 4px 11px; border-radius: 6px; border: 1px solid transparent;
+  }
+  .topnav a.active { color: var(--text); background: #1b2740; border-color: var(--line); }
+  .topnav a:hover { color: var(--text); }
+
+  .wrap { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+  .lede {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+  }
+  .lede p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.85; flex: 1 1 420px; }
+  .lede p b { color: #b9c9e4; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 13px; min-width: 128px;
+  }
+  .stat .k { font-size: 10.5px; color: var(--muted); }
+  .stat .v { font-size: 17px; font-variant-numeric: tabular-nums; margin-top: 3px; }
+  .stat .v small { font-size: 11px; color: var(--muted); margin-left: 3px; }
+  .stat .d { font-size: 10.5px; color: var(--warm); margin-top: 2px; }
+
+  .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .step {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 13px 15px; display: flex; gap: 11px; align-items: flex-start;
+  }
+  .step .no {
+    flex: 0 0 24px; height: 24px; border-radius: 50%;
+    background: #1b2740; border: 1px solid var(--line); color: #c9d7ef;
+    font-size: 12px; display: flex; align-items: center; justify-content: center;
+  }
+  .step .txt { font-size: 12.3px; line-height: 1.8; color: var(--muted); }
+  .step .txt b { color: #b9c9e4; }
+  .step .txt code {
+    color: #c9d7ef; background: #16223a; padding: 1px 5px; border-radius: 4px;
+    font-family: Consolas, "Courier New", monospace; font-size: 11.5px;
+  }
+
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .chart-panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    overflow: hidden; min-height: 250px; display: flex; flex-direction: column;
+  }
+  .cap {
+    font-size: 12px; color: var(--muted); padding: 6px 10px;
+    border-bottom: 1px solid var(--line); background: #0d1524;
+    display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .cap b { color: #b9c9e4; font-weight: 600; }
+  #distCmp { height: 250px; }
+  #ratioScatter { height: 250px; }
+
+  .tablewrap {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 15px 14px;
+  }
+  .tablewrap h2 { font-size: 13px; margin: 0 0 9px; color: #b9c9e4; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 11.5px; }
+  tr.hl td { color: #dbe6f8; }
+  tr.hl td:nth-child(5) { color: #39b98a; }
+  .note { font-size: 11px; color: var(--muted); margin-top: 7px; line-height: 1.7; }
+
+  footer {
+    font-size: 11.5px; color: var(--muted); padding: 10px 20px 14px;
+    border-top: 1px solid var(--line); line-height: 1.75; margin-top: auto;
+  }
+  footer b { color: #b9c9e4; font-weight: 600; }
+  footer code { color: #c9d7ef; background: #16223a; padding: 1px 5px; border-radius: 4px; }
+
+  @media (max-width: 1000px) {
+    .steps, .charts-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>消光改正</h1>
+    <span class="sub">Wesenheit 组合星等 · 主层 <span id="rNMain">—</span> 颗距离口径修正说明</span>
+    <nav class="topnav">
+      <a href="index.html">三维结构探索</a>
+      <a href="relation.html">恒星与距离演示</a>
+      <a href="reddening.html" class="active">消光改正</a>
+    </nav>
+  </header>
+
+  <div class="wrap">
+    <section class="lede">
+      <p>
+        银河系盘上的尘埃会吸收并散射星光，同一颗星的观测星等 <b>m</b> 因此比内禀星等 <b>M</b> 更暗。
+        周光关系给出的是内禀 M，若直接用观测星等套距离模数 <code>m − M = 5 log₁₀d − 5</code>，
+        消光 <b>A</b> 会被整体当成距离：<b>d ∝ 10<sup>A/5</sup></b>，A = 2 mag 时距离就放大 2.5 倍。
+        本页记录本项目如何用 <b>Wesenheit 组合星等</b>把这段偏差从主层距离里扣掉，以及扣掉之后数据发生了什么变化。
+      </p>
+      <div class="stats">
+        <div class="stat">
+          <div class="k">主层距离中位</div>
+          <div class="v"><span id="stMed">—</span><small>kpc</small></div>
+          <div class="d" id="stMedFrom">改正前 —</div>
+        </div>
+        <div class="stat">
+          <div class="k">等效消光 A<sub>G</sub> 中位</div>
+          <div class="v"><span id="stAg">—</span><small>mag</small></div>
+          <div class="d" id="stAgRange">16–84 分位 —</div>
+        </div>
+        <div class="stat">
+          <div class="k">低可靠层（&gt;100 kpc）</div>
+          <div class="v"><span id="stLow">—</span><small>颗</small></div>
+          <div class="d" id="stLowFrom">改正前 —</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="steps">
+      <div class="step">
+        <div class="no">1</div>
+        <div class="txt">
+          <b>问题：一条零消光改正的周光关系。</b>
+          原主层距离由 <code>M_G = −2.777 log P − 1.128</code>（LMC 基频 <span id="rGFundN">—</span> 颗，距离模数 18.477）反推，
+          等价于假定视线方向 A<sub>G</sub> = 0。但 75% 的主层恒星 |b| &lt; 5°，内盘 A<sub>G</sub> 普遍 2–3 mag，
+          于是中位距离被抬到 <span id="rBeforeMed">—</span> kpc、<span id="rPct">—</span> 的源落到 100 kpc 之外。
+        </div>
+      </div>
+      <div class="step">
+        <div class="no">2</div>
+        <div class="txt">
+          <b>办法：把红化方向压成一个组合量。</b>
+          尘埃消光随波长变化，蓝端比红端更暗，所以观测点在 (BP−RP, G) 平面上沿红化矢量平移。
+          取 <code>W = G − 1.90 (BP − RP)</code>，红化矢量在该方向上的投影被抵消，W 与 A<sub>G</sub> 近似无关，
+          只剩「亮度」这一个自由度。系数 1.90 采用 Gaia DR3 造父标定中的定义，不是本项目拟合的经验值。
+        </div>
+      </div>
+      <div class="step">
+        <div class="no">3</div>
+        <div class="txt">
+          <b>重标定：在 LMC 上重拟合两模式。</b>
+          LMC 样本近似同距离、视线消光近似同一片尘埃，正好当「零相对消光」的标尺。
+          用 W 重拟合后，基频 <span id="rWFundN">—</span> 颗 R² <span id="rWFundR2">—</span>、一阶泛音 <span id="rWOverN">—</span> 颗 R² <span id="rWOverR2">—</span>，
+          相比 G 波段的 <span id="rGFundR2">—</span> / <span id="rGOverR2">—</span>，散点明显收窄——这就是消光被扣掉的直接证据。
+        </div>
+      </div>
+      <div class="step">
+        <div class="no">4</div>
+        <div class="txt">
+          <b>落地：逐颗反推距离并接回页面。</b>
+          基频用 <code>pf</code> + 基频关系，一阶泛音用实测 <code>p1_o</code> + 泛音关系，
+          多模式源优先基频周期、缺基频周期时退回泛音关系；
+          由 <code>μ = W − W_fit(log P)</code> 得 <code>d = 10<sup>(μ−10)/5</sup></code>，
+          重算 X/Y/Z 与全部派生图层。缺 BP/RP 的 <span id="rFillN">—</span> 颗按同模式色指数中位补值，并在口径中标注。
+        </div>
+      </div>
+    </section>
+
+    <section class="charts-row">
+      <div class="chart-panel">
+        <div class="cap"><b>距离分布：改正前 vs 改正后</b><span>主层 <span id="rNMain2">—</span> 颗 · 2 kpc 分箱</span></div>
+        <div id="distCmp"></div>
+      </div>
+      <div class="chart-panel">
+        <div class="cap"><b>逐颗距离收缩幅度</b><span>横轴改正后 d · 纵轴改正前 d · 颜色为 |b|</span></div>
+        <div id="ratioScatter"></div>
+      </div>
+    </section>
+
+    <section class="tablewrap">
+      <h2>两套标定的拟合参数（LMC · DCEP · 距离模数 18.477）</h2>
+      <table>
+        <thead>
+          <tr><th>口径</th><th>模式</th><th>样本</th><th>斜率</th><th>截距</th><th>R²</th></tr>
+        </thead>
+        <tbody id="fitRows"></tbody>
+      </table>
+      <div class="note">
+        截距为「log P = 0 处的内禀星等」（已减距离模数），因此直线写作 <code>M = 斜率·log₁₀P + 截距</code>。
+        W 口径的斜率比 G 口径更陡，是因为 W 同时消掉了红化带来的额外离散；两条线不能互相代入。
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <b>操作口径：</b>本页是「消光改正」的说明与验收页，不提供交互筛选；所有数字都由 <code>tools/prepare_data.py</code> 在重跑数据管线时写入 <code>data/cepheid_points.json</code> 的 <code>meta.reddening</code> 段，页面只读取、不再重算，因此三张页面看到的距离完全一致。
+    <b>W 的定义：</b><code>W = G − 1.90 (BP − RP)</code>，等效于在 (BP−RP, G) 平面上沿红化矢量取投影，使 W 与 A<sub>G</sub> 解耦；这是 Gaia DR3 造父样本标定采用的 Wesenheit 形式，系数不随本项目样本重新拟合。
+    <b>局限一（金属丰度）：</b>LMC 与银河系的金属丰度不同，周光关系的零点存在约 0.03–0.13 mag 的系统差（对应距离 1.5%–6%），本项目不改正，只在口径中声明；W 只解决消光，不解决丰度。表内金属丰度为光变曲线傅里叶参数反演的光度估计，[Fe/H] 低于 −0.3 dex 时不可靠，故不用于逐星改正。
+    <b>局限二（色指数补值）：</b>主层 <span id="rFillN2">—</span> 颗（<span id="rFillPct">—</span>%）缺 BP/RP，按同模式色指数中位补值后再算 W，这部分的距离误差约 ±20%，已在样本计数中单列。
+    <b>局限三（残留离群）：</b>改正后仍有 <span id="rLowAfter">—</span> 颗落在 100 kpc 之外（改正前 <span id="rLowBefore">—</span> 颗），尾部最远一颗达 Mpc 量级、色指数异常，属混源或测光异常；本项目只做灰色低可靠标记，不做剔除，以免改动 <span id="rNMain3">—</span> 颗的样本口径。
+    <b>不改的部分：</b>近距层 <span id="rNNear">—</span> 颗距离来自视差 <code>1000/π</code>，与消光无关；其周光图仍用观测 G 绘制（等效于未改正的「校正前」视角），用作本页结论的对照，不参与主层距离。
+  </footer>
+
+  <script src="plotly.min.js"></script>
+  <script src="data/cepheid_points.js"></script>
+  <script src="reddening.js"></script>
+</body>
+</html>

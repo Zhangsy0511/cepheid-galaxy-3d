@@ -1,0 +1,50 @@
+# ===== 旧分发包与本地编辑工作目录 =====
+*.zip
+docedit_work/
+
+# ===== tools：历史截图 / 备份 / 日志 / 一次性诊断脚本 =====
+造父变星三维界面/tools/*.png
+造父变星三维界面/tools/*.bak
+造父变星三维界面/tools/*.bak2
+造父变星三维界面/tools/*.bak3
+造父变星三维界面/tools/*.log
+造父变星三维界面/tools/*.txt
+造父变星三维界面/tools/ref/
+造父变星三维界面/tools/preview_textures.html
+造父变星三维界面/tools/check_*.js
+造父变星三维界面/tools/check_*.py
+造父变星三维界面/tools/diag_*.js
+造父变星三维界面/tools/drag_*.js
+造父变星三维界面/tools/verify_*.js
+造父变星三维界面/tools/locate_*.js
+造父变星三维界面/tools/dump_*.js
+造父变星三维界面/tools/shot_*.js
+造父变星三维界面/tools/rel_*.js
+造父变星三维界面/tools/star_*.js
+造父变星三维界面/tools/sun_presets.js
+造父变星三维界面/tools/test_*.js
+!造父变星三维界面/tools/test_controls.js
+
+# ===== cepheid_data：过程稿 / 审计记录 / 报告生成脚本（保留原始 CSV 与下载脚本） =====
+cepheid_data/*.txt
+cepheid_data/*.md
+cepheid_data/*.png
+cepheid_data/*.json
+cepheid_data/check_theme.py
+cepheid_data/deep_profile.py
+cepheid_data/gen_case_doc.py
+cepheid_data/gen_report.py
+cepheid_data/make_figures.py
+cepheid_data/mw_full_distance.py
+cepheid_data/post_fix_toc.py
+cepheid_data/probe_columns.py
+cepheid_data/region_analysis.py
+cepheid_data/round3_pl.py
+cepheid_data/write_summary.py
+
+# ===== 旧预览图（未被任何页面引用） =====
+造父变星三维界面/界面预览.png
+
+# ===== 系统垃圾 =====
+Thumbs.db
+.DS_Store
