@@ -52,7 +52,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   const result = await ev(check);
   const shotMsg = await send('Page.captureScreenshot', { format: 'png' });
-  fs.writeFileSync(path.join(__dirname, shot), Buffer.from(shotMsg.result.data, 'base64'));
+  const shotPath = path.isAbsolute(shot) ? shot : path.join(__dirname, shot);
+  fs.mkdirSync(path.dirname(shotPath), { recursive: true });
+  fs.writeFileSync(shotPath, Buffer.from(shotMsg.result.data, 'base64'));
   console.log(file, '| CHECK:', JSON.stringify(result), '| ERRORS:', errors.length ? errors.join(' || ') : 'none');
   ws.close();
+  // ws.close() 只是发起关闭握手，Chrome 侧连接不会立刻释放，事件循环仍被占用，
+  // 脚本会挂住不退出（表现为「跑完了但一直不返回」）。显式退出。
+  process.exit(0);
 })().catch(e => console.log('ERR', e.message));

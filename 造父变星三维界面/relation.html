@@ -136,6 +136,18 @@
         <div class="range-note" id="tempInterval"></div>
       </div>
 
+      <!-- 读数面板此前排在右栏最底部（观测距离之后），而右栏 scrollHeight 约
+           为 clientHeight 的两倍，读数必须滚过一整屏才能看到，等于白做。
+           挪到类型选择正下方，一进页面就是「选了什么类型 · 现在什么数」。 -->
+      <div class="readout">
+        <div class="item"><div class="k">视星等 m</div><div class="v" id="outMmag">—</div></div>
+        <div class="item"><div class="k">色指数 BP−RP</div><div class="v" id="outBV">—</div></div>
+        <div class="item"><div class="k">质量</div><div class="v" id="outMass">—</div></div>
+        <div class="item"><div class="k">半径</div><div class="v" id="outRadius">—</div></div>
+        <div class="item"><div class="k">视亮度（相对 1 kpc）</div><div class="v" id="outFlux">—</div></div>
+        <div class="item"><div class="k">光变幅度</div><div class="v" id="outAmp">—</div></div>
+      </div>
+
       <div class="block">
         <label class="title">绝对星等 M_G</label>
         <div class="row">
@@ -175,15 +187,6 @@
           <span class="val" id="dVal"></span>
         </div>
         <div class="range-note">样本范围 0.36 ~ 16.96 kpc，中位 4.37 kpc</div>
-      </div>
-
-      <div class="readout">
-        <div class="item"><div class="k">视星等 m</div><div class="v" id="outMmag">—</div></div>
-        <div class="item"><div class="k">色指数 BP−RP</div><div class="v" id="outBV">—</div></div>
-        <div class="item"><div class="k">质量</div><div class="v" id="outMass">—</div></div>
-        <div class="item"><div class="k">半径</div><div class="v" id="outRadius">—</div></div>
-        <div class="item"><div class="k">视亮度（相对 1 kpc）</div><div class="v" id="outFlux">—</div></div>
-        <div class="item"><div class="k">光变幅度</div><div class="v" id="outAmp">—</div></div>
       </div>
 
       <div class="block curve-block">

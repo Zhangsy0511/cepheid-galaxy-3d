@@ -313,8 +313,12 @@
     return a * 0.65 + b * 0.35;
   }
 
-  // 细颗粒调色板：5 档灰度（拉大明暗间距）+ 单峰权重（中间档最多，暗/亮尾稀少）
-  var SPECKLE_LEVELS = [176, 202, 228, 247, 255];
+  // 细颗粒调色板：5 档灰度 + 单峰权重（中间档最多，暗/亮尾稀少）。
+  // 档位间距原为 176/202/228/247/255（相邻差 26、26、19、8），在 512×256 纹理
+  // 贴到直径约 200px 的球面上时，一个 texel 只占约 0.4 px，高对比颗粒被压缩成
+  // 高频噪点，整颗星看上去像贴了层「高尔夫球麻点」。收紧到 34 个灰阶以内后，
+  // 细颗粒退为轻微的表面质感，球体本身的明暗过渡重新主导立体感。
+  var SPECKLE_LEVELS = [214, 226, 238, 247, 255];
   var SPECKLE_WEIGHTS = [0.08, 0.26, 0.34, 0.24, 0.08];
   function pickLevel(r) {
     var acc = 0;
@@ -510,7 +514,10 @@
     var pulseGlow = 0.9 + 0.12 * pulFlux;
     var intrinGlow = 0.72 + 0.28 * relL;
     var obsGlow = 0.55 + 0.45 * geoVis;
-    material.emissiveIntensity = clamp(pulseGlow * intrinGlow * obsGlow, 0.45, 1.15);
+    // 自发光下限从 0.45 降到 0.22：原来几乎全程 ≥0.45，表面被自发光压成一张
+    // 均匀亮片，key/rim 两盏灯基本不起作用，球体失去明暗过渡也就看不出是立体。
+    // 现在自发光只负责「恒星自身亮」，明暗仍由光照给出。
+    material.emissiveIntensity = clamp(pulseGlow * intrinGlow * obsGlow * 0.72, 0.34, 0.86);
     // 光晕色向白色提一档，避免暖橙叠加在深底上被压暗；透明度保留可见下限
     var haloTint = mix(tint, [255, 255, 255], 0.40);
     spriteMat.color.setRGB(haloTint[0] / 255, haloTint[1] / 255, haloTint[2] / 255);
