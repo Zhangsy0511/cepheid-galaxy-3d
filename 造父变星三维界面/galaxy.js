@@ -102,16 +102,17 @@
   const points=catalog.geometry.attributes.position;
   field(scene,[8.15,0,0,0,0,0],[1,.77,.35,1,.89,.72],[30,36],2);
   const pointAt=j=>vec(0,0,0).fromBufferAttribute(points,j);
-  const targetIndex=rows.findIndex(i=>data.d[i]>6 && data.d[i]<11 && Math.abs(data.z[i])>.4 && data.amp[i]>.6);
-  const target=pointAt(targetIndex);
+  const targetIndex=rows.findIndex(i=>data.sid[i]==='4316782057716383232');
+  const example=rows[targetIndex];
+
   const sun=vec(8.15,0,0), center=vec(0,0,0);
   const chapters=[
-    ['启程','穿行银河','从太阳出发，沿着造父变星的光迹，看清银河系的盘面与翘曲。'],
-    ['测距','星尘与距离','尘埃让星光变暗。此刻亮星按未改正距离排列，部分样本移出了视野。'],
-    ['改正','光迹回落','按两套测距结果插值，观察亮星沿视线回到改正后的位置。这是距离估计的变化。'],
-    ['俯瞰','俯瞰银盘','蓝色为基频，金色为一阶泛音，紫色为多模式。旋臂星尘为示意背景。'],
-    ['穿越','穿过银盘','镜头降至盘面附近。青色光带标出沿 X 轴移动的切片，片内亮星依次显现。'],
-    ['单星','一颗变星','靠近一颗造父变星，查看它的周期、振幅与改正后的距离。']
+    ['单星','一颗变星','这颗星每 '+data.P[example]+' 天亮暗一次。同一脉动模式下，周期越长，恒星通常越亮。利用这条周光关系，可以估计它本身的亮度。'],
+    ['改正','消光改正','星际尘埃让星光变暗、变红，容易让我们高估距离。利用颜色信息修正消光，亮星沿视线移向新的估计位置。'],
+    ['测距','量出星距','比较恒星本身的亮度和消光改正后的观测亮度，就能推算距离。刚才那颗星的估计距离为 '+data.d[example]+' 千秒差距。'],
+    ['启程','从太阳出发','每颗星都有观测方向和距离。从太阳沿各自的方向走相应的距离，便能把这些星标在同一张三维图上。'],
+    ['俯瞰','俯瞰银盘','从上方看，蓝、金、紫三色分别表示基频、一阶泛音和多模式。关闭示意星尘，可以单独观察样本分布。'],
+    ['穿越','穿过银盘','沿 X 轴逐层查看厚度为 4 千秒差距的薄片。亮星大多贴近银道面，比较各片的高度分布，可以进一步研究盘面起伏。']
   ];
   const plane=new THREE.Mesh(new THREE.PlaneGeometry(38,6),new THREE.MeshBasicMaterial({
     color:0x45e9ed,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false
@@ -153,8 +154,13 @@
         gl_FragColor=vec4(color*(1.-.25*edge)+vec3(.32,.12,.02)*edge,1.);
       }`
   }));
-  surface.position.copy(target);
+
   scene.add(surface);
+  const sightline=new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([sun,pointAt(targetIndex)]),
+    new THREE.LineBasicMaterial({color:0xffd797,transparent:true,opacity:.95})
+  );
+  scene.add(sightline);
   const drawer=document.querySelector('aside');
   let t=0, playing=false, chapter=-1, selected=-1, yaw=0, pitch=0, zoom=1;
   let width,height,drag=null,previousBlend=-1,previousSlice=null;
@@ -179,7 +185,7 @@
   function resetOrbit(){yaw=pitch=0;zoom=1}
   function toggle(){
     if(t>=60) t=0;
-    if(!playing){resetOrbit();if(t<50) closeStar()}
+    if(!playing){resetOrbit();if(t>=10) closeStar()}
     setPlay(!playing);
   }
   function closeStar(){selected=-1;drawer.hidden=true;$('cursor').hidden=true}
@@ -189,7 +195,9 @@
     drawer.hidden=false;
     drawer.querySelector('h2').textContent=data.sid[i];
     $('kind').textContent=modes[data.mode[i]][0]+' · 经典造父变星';
-    const facts=[['周期',data.P[i]+' 天'],['峰峰振幅',data.amp[i]+' mag'],['改正前',data.dg[i]+' kpc'],['改正后',data.d[i]+' kpc']];
+    const facts=[['周期',data.P[i]+' 天'],['峰峰振幅',data.amp[i]+' mag']];
+    if(chapter===0) facts.push(['观测星等',data.G[i]+' mag'],['脉动模式',modes[data.mode[i]][0]]);
+    else facts.push(['改正前',data.dg[i]+' kpc'],['改正后',data.d[i]+' kpc']);
     drawer.querySelector('dl').innerHTML=facts.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
     $('lab').href='relation.html?layer=main&sid='+data.sid[i];
     const c=$('curve').getContext('2d');
@@ -204,14 +212,14 @@
   chapters.forEach(([label],i)=>{
     const button=document.createElement('button');
     button.textContent=label;
-    button.onclick=()=>{resetOrbit();closeStar();chapter=-1;t=[0,16,25,35,45,59][i];setPlay(false)};
+    button.onclick=()=>{resetOrbit();closeStar();chapter=-1;t=[0,17,25,34,45,55][i];setPlay(false)};
     $('stops').append(button);
   });
   $('play').onclick=$('fly').onclick=toggle;
   $('seek').oninput=()=>{closeStar();chapter=-1;resetOrbit();t=+$('seek').value;setPlay(false)};
   $('close').onclick=closeStar;
   $('art').onclick=()=>{art.visible=!art.visible;$('art').setAttribute('aria-pressed',art.visible)};
-  $('home').onclick=()=>{resetOrbit();closeStar();t=0;setPlay(false)};
+  $('home').onclick=()=>{resetOrbit();closeStar();chapter=-1;t=0;setPlay(false)};
   $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
   document.onfullscreenchange=()=>{$('full').textContent=document.fullscreenElement?'退出全屏':'⛶　全屏'};
   sky.onpointerdown=e=>{setPlay(false);sky.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,yaw,pitch}};
@@ -234,7 +242,7 @@
       const dist=Math.hypot(v.x-e.clientX,v.y-e.clientY);
       if(dist<best){best=dist;hit=j}
     });
-    if(t>=58 && Math.hypot(e.clientX-width/2,e.clientY-height*.5)<height*.23)inspect(targetIndex);
+    if(t<=10 && Math.hypot(e.clientX-width/2,e.clientY-height*.5)<height*.23)inspect(targetIndex);
     else if(hit>=0)inspect(hit);else closeStar();
   };
   sky.onwheel=e=>{e.preventDefault();setPlay(false);zoom=Math.max(.07,Math.min(4,zoom*Math.exp(e.deltaY*.001)))};
@@ -281,19 +289,31 @@
       document.querySelector('h1').textContent=chapters[index][1];
       $('description').textContent=chapters[index][2];
       [...$('stops').children].forEach((node,j)=>node.classList.toggle('active',j===index));
-      if(index===5 && width>=780)inspect(targetIndex);else closeStar();
+      if(index===0 && width>=1000)inspect(targetIndex);else closeStar();
     }
     $('seek').value=t;
     $('time').textContent=t<60?'00:'+String(Math.floor(t)).padStart(2,'0'):'01:00';
-    const blend=1-ease(10,15)+ease(20,30);
-    const slice=index===4?-8+16*ease(40,50):null;
+    const blend=ease(14,20);
+    const slice=index===5?-8+16*ease(50,60):null;
     updateStars(blend,slice);
-    const approach=ease(0,4)-ease(4,10);
-    const landing=ease(50,59);
-    const aim=center.clone().lerp(sun,approach).lerp(target,1-(1-landing)**3);
-    const angle=.55+t*.048+yaw;
-    const elevation=Math.min(1.55,Math.max(-1.5,.49+.78*ease(29,36)-1.18*ease(36,43)+.17*landing+pitch));
-    const wideRadius=33-30*approach+19*(1-blend)-9*ease(37,44);
+    const distance=data.dg[example]*(1-blend)+data.d[example]*blend;
+    sightline.visible=t>=13 && t<30;
+    $('estimate').hidden=!sightline.visible;
+    if(sightline.visible){
+      const end=pointAt(targetIndex);
+      const attr=sightline.geometry.attributes.position;
+      attr.setXYZ(1,end.x,end.y,end.z);
+      attr.needsUpdate=true;
+      $('estimate').textContent=(index===1?'距离估计变化　':'改正后距离　')+distance.toFixed(2)+' kpc';
+    }
+    const approach=ease(27,32)-ease(32,40);
+    const landing=1-ease(9,14);
+    const measuring=ease(10,14)-ease(26,30);
+    const midpoint=sun.clone().lerp(pointAt(targetIndex),.5);
+    const aim=center.clone().lerp(midpoint,measuring).lerp(sun,approach).lerp(pointAt(targetIndex),1-(1-landing)**3);
+    const angle=.55+(t-10)*.048+2.8*landing+yaw;
+    const elevation=Math.min(1.55,Math.max(-1.5,.49+.78*ease(39,46)-1.18*ease(46,53)+.17*landing+pitch));
+    const wideRadius=33-30*approach-12*measuring-9*ease(47,54)+10*Math.min(approach,measuring);
     const radius=wideRadius*(.4/wideRadius)**landing*Math.max(landing*.38,zoom);
     camera.position.copy(aim).add(vec(Math.cos(angle)*Math.cos(elevation),Math.sin(elevation),Math.sin(angle)*Math.cos(elevation)).multiplyScalar(radius));
     camera.lookAt(aim);
@@ -301,17 +321,23 @@
     camera.setViewOffset(width,height,mobile?0:-width*.11*(1-landing),mobile?-height*.065:0,width,height);
     camera.updateMatrixWorld();
     layers.forEach(m=>m.uniforms.elapsed.value=now*.00065);
-    art.children[1].material.uniforms.gain.value=.49-.37*ease(39,41)+.37*ease(49,51);
-    art.children[2].material.uniforms.gain.value=.022-.018*ease(39,41)+.018*ease(49,51);
+    art.children[1].material.uniforms.gain.value=.49-.37*ease(49,51);
+    art.children[2].material.uniforms.gain.value=.022-.018*ease(49,51);
     surface.visible=landing>.55;
     if(surface.visible){
       const phase=now*.001*tau/data.P[targetIndex];
       surface.material.uniforms.clock.value=now*.001;
       surface.rotation.y=now*.00009;
-      surface.scale.setScalar(.072*ease(55,59)*(1+.045*Math.sin(phase)));
+      surface.position.copy(pointAt(targetIndex));
+      surface.scale.setScalar(.072*(1-ease(9,11))*(1+.045*Math.sin(phase)));
     }
+    // 单星特写期间压暗其余点，拉远后再展示整组测距。
+    catalog.material.uniforms.gain.value=1.45*(1-.94*landing);
     renderer.render(scene,camera);
     pin('sun',sun,2);pin('center',center,2);
+    if(landing>.5) $('sun').hidden=$('center').hidden=true;
+    if(sightline.visible)pin('examplePin',pointAt(targetIndex),2);
+    else $('examplePin').hidden=true;
     if(selected>=0){
       const v=project(pointAt(selected));
       $('cursor').hidden=Math.abs(v.z)>1 || (selected===targetIndex && landing>.95);

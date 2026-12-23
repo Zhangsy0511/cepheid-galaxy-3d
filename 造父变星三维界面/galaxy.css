@@ -63,3 +63,7 @@ header,#intro,#options {transition:opacity .6s,transform .6s}
   .flying #description{font-size:12px}
   .flying #intro{top:12%}
 }
+
+#estimate,#examplePin { color:#ffda98; font-variant-numeric:tabular-nums; }
+#estimate { font-size:16px; margin:8px 0; }
+@media(max-width:780px){ #estimate { font-size:12px; } }

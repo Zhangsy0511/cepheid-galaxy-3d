@@ -985,12 +985,12 @@
 
   // 六幕共享同一套筛选、视角和档案控件。
   const scenes = [
-    '从太阳附近出发，观察不同脉动模式的造父变星。',
-    '未改正时，尘埃造成的变暗会让距离看起来更远。',
-    '沿视线插值到改正后的位置，观察主层距离中位数的变化。',
-    '先俯视银道面，再沿 X 轴观察外盘的垂直起伏。',
-    '沿 X 轴移动切片，右侧两张散点图同步显示片内样本。',
-    '聚焦一颗造父变星，查看目录中的周期和振幅。'
+    '周光关系 · 同一脉动模式下，造父变星的周期越长，通常本身越亮。',
+    '改正 · 尘埃使星光变暗、变红。利用颜色修正消光，观察距离估计的变化。',
+    '测距 · 比较本征亮度与改正后的观测亮度，推算每颗星的距离。',
+    '启程 · 将每颗星的方向和距离合在一起，从太阳出发建立三维星图。',
+    '俯瞰 · 从上方观察星群分布，再沿盘面观察高度起伏。',
+    '穿越 · 沿 X 轴移动切片，对比片内恒星的高度分布。'
   ];
   function storyAt(time) {
     const next = Math.min(5, Math.floor(time / 10));
@@ -999,19 +999,16 @@
     chapter = next;
     el('progress').value = time;
     el('narration').textContent = (next + 1) + ' / 6　' + scenes[next];
-    const pct = [100, 0, Math.round(100 * phase), 100, 100, 100][next];
-    const camera = next === 3 ? (phase < .5 ? 'top' : 'warp') : 'oblique';
-    if (changed || pct !== Number(el('blend').value) || next === 4) {
+    const pct = [0, Math.round(100 * phase), 100, 100, 100, 100][next];
+    const camera = next === 4 ? (phase < .5 ? 'top' : 'warp') : 'oblique';
+    if (changed || pct !== Number(el('blend').value) || next === 5) {
       closeArchive();
-      cut.enabled = next === 4;
+      cut.enabled = next === 5;
       if (cut.enabled) Object.assign(cut, {axis: 'X', center: -8 + 16 * phase, width: 4});
       updateDistances(pct);
       refresh();
-      if (next === 5) {
-        const example = available.find(id => {
-          const i = Number(id.slice(1));
-          return id.startsWith('n') && N.d[i] > 6 && Math.abs(N.z[i]) < 2 && N.amp[i] > .6;
-        });
+      if (next === 0 || next === 2) {
+        const example = available.find(id => id.startsWith('m') && M.sid[Number(id.slice(1))] === '4316782057716383232');
         focusStar(example || available[0]);
       }
     }
