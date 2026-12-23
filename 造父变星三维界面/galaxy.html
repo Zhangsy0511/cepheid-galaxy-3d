@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星河漫游 · Gaia DR3</title>
+<link rel="stylesheet" href="galaxy.css">
+<body>
+<canvas id="sky" aria-label="三维银河系，拖动旋转，滚轮缩放，点击亮星查看档案"></canvas>
+<div class="shade"></div>
+<header>
+  <strong><i></i>星河漫游</strong>
+  <nav><a href="index.html">数据分析</a><a href="relation.html">恒星实验室</a><a href="reddening.html">消光改正</a></nav>
+  <button id="full">⛶　全屏</button>
+</header>
+<section id="intro">
+  <small>GAIA DR3　 /　银河系造父变星</small>
+  <h1>穿行银河</h1>
+  <p id="description">从太阳出发，沿着造父变星的光迹，<br>看清银河系的盘面与翘曲。</p>
+  <button id="fly">▶　开始漫游</button>
+</section>
+<div id="sun" class="pin">太阳</div><div id="center" class="pin">银心</div>
+<div id="cursor" hidden></div>
+<aside hidden>
+  <button id="close">×</button><small>GAIA DR3</small>
+  <h2></h2><p id="kind"></p><dl></dl>
+  <canvas id="curve" width="520" height="128"></canvas>
+  <p>单周期模拟光变　·　相位 0–1</p>
+  <a id="lab">观察这颗星的脉动 ↗</a>
+</aside>
+<footer>
+  <div id="options">
+    <button id="art" aria-pressed="true">✦　示意星尘</button>
+    <span id="count"></span>
+    <span class="help">拖动旋转　滚轮缩放　点击亮星查看档案</span>
+    <button id="home">恢复视角</button>
+  </div>
+  <div id="strip">
+    <button id="play" aria-label="播放或暂停漫游">▶</button>
+    <div id="stops"></div>
+    <output id="time">00:00</output>
+  </div>
+  <input id="seek" aria-label="漫游进度" type="range" min="0" max="60" value="0" step=".05">
+</footer>
+<script src="three.min.js"></script>
+<script src="data/cepheid_points.js"></script>
+<script src="galaxy.js"></script>
+</body></html>

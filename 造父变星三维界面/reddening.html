@@ -110,23 +110,25 @@
     .steps, .charts-row { grid-template-columns: 1fr; }
   }
 </style>
+<link rel="stylesheet" href="layout.css">
 </head>
-<body>
+<body class="reddening">
   <header>
     <h1>消光改正</h1>
     <span class="sub">Wesenheit 组合星等 · 主层 <span id="rNMain">—</span> 颗距离口径修正说明</span>
-    <nav class="topnav">
+    <nav class="topnav" aria-label="页面导航">
+      <a href="galaxy.html">✦ 星河漫游</a>
       <a href="index.html">三维结构探索</a>
       <a href="relation.html">恒星与距离演示</a>
-      <a href="reddening.html" class="active">消光改正</a>
+      <a href="reddening.html" class="active" aria-current="page">消光改正</a>
     </nav>
   </header>
 
   <div class="wrap">
     <section class="lede">
       <p>
-        银河系盘上的尘埃会吸收并散射星光，同一颗星的观测星等 <b>m</b> 因此比内禀星等 <b>M</b> 更暗。
-        周光关系给出的是内禀 M，若直接用观测星等套距离模数 <code>m − M = 5 log₁₀d − 5</code>，
+        银河系盘上的尘埃会吸收并散射星光，同一颗星在相同距离下会显得更暗，观测星等 <b>m</b> 随之增大。
+        周光关系给出的是内禀 M，若直接用观测星等套距离模数 <code>m − M = 5 log₁₀(d/pc) − 5</code>，
         消光 <b>A</b> 会被整体当成距离：<b>d ∝ 10<sup>A/5</sup></b>，A = 2 mag 时距离就放大 2.5 倍。
         本页记录本项目如何用 <b>Wesenheit 组合星等</b>把这段偏差从主层距离里扣掉，以及扣掉之后数据发生了什么变化。
       </p>

@@ -1,0 +1,65 @@
+*{box-sizing:border-box}
+body{margin:0;background:#03060e;color:#f4f8ff;font:14px "PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;--ice:#a4e8ff}
+#sky,.shade{position:fixed;inset:0;width:100%;height:100%}
+#sky{touch-action:none;cursor:grab}
+#sky:active{cursor:grabbing}
+.shade{pointer-events:none;background:linear-gradient(#03071199,transparent 17%,transparent 73%,#020610ed),linear-gradient(90deg,#03071388,transparent 45%)}
+header,footer,#intro,aside{position:fixed;z-index:2}
+header,nav,#strip,#stops,#options,strong{display:flex;align-items:center}
+header,footer{left:4%;right:4%}
+header{top:4%;justify-content:space-between}
+strong{font-size:20px;letter-spacing:4px;gap:16px}
+i{width:35px;height:17px;border:1px solid var(--ice);border-radius:50%;transform:rotate(-35deg);position:relative}
+i:before{content:'';position:absolute;background:#fff;width:9px;height:9px;border-radius:50%;inset:3px 12px;box-shadow:0 0 12px 4px #73c7ff}
+nav{gap:36px}
+button,a{font:inherit;color:#c1d1e5;text-decoration:none;background:none;border:0;cursor:pointer;padding:7px 0}
+button:hover,a:hover,button.active{color:white;text-shadow:0 0 12px #7edaff}
+#full,#home,#art{border:1px solid #a2c5e53d;border-radius:30px;padding:8px 16px;background:#05132666}
+#intro{top:26%;left:6%;pointer-events:none;width:min(365px,36vw);text-shadow:0 2px 12px #020716}
+small{font:12px ui-monospace,monospace;letter-spacing:2px;color:var(--ice)}
+h1{font-weight:500;font-size:clamp(42px,5.3vw,93px);margin:16px 0;letter-spacing:.11em;white-space:nowrap}
+p{color:#c4d4e8;line-height:1.95;letter-spacing:1px}
+#description{font-size:16px;min-height:65px}
+#fly{pointer-events:auto;border:1px solid #b7eaff88;padding:13px 24px;border-radius:30px;background:#12304caa;color:#def6ff;margin-top:10px;backdrop-filter:blur(10px)}
+#fly:hover{background:#24527b}
+footer{bottom:4%;font-size:13px}
+#options{gap:18px;color:#adbed5;margin-bottom:20px}
+.help{margin-left:auto}
+#art[aria-pressed=true],#lab{color:var(--ice)}
+#stops{flex:1;justify-content:space-evenly}
+#stops button{letter-spacing:2px}
+#stops .active{color:var(--ice)}
+#play{font-size:18px;width:32px}
+#time{font:13px monospace;color:var(--ice)}
+#seek{width:100%;height:3px;margin:12px 0;cursor:pointer;accent-color:#a3e4ff}
+.pin,#cursor{pointer-events:none;position:fixed;top:0;left:0;white-space:nowrap;color:#fff;font-size:12px;text-shadow:0 1px 5px black}
+.pin:before{content:'';display:inline-block;width:28px;border-top:1px solid #e4f6ff99;transform:rotate(-38deg);transform-origin:left;margin-right:4px;vertical-align:-15px}
+#cursor{border:1px solid white;border-radius:50%;width:24px;height:24px;box-shadow:0 0 10px #7cdfff}
+aside{top:17%;right:4%;width:min(320px,91vw);padding:24px;background:#091324e8;border:1px solid #8db6e34d;border-radius:18px;backdrop-filter:blur(16px);max-height:62vh;overflow:auto}
+#close{float:right;font-size:23px;padding:0 4px}
+h2{font:18px monospace}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+dd{margin:4px 0;font-size:16px}
+dt,aside p{font-size:12px;color:#a3bad3}
+#curve{width:100%}
+@media(max-width:780px){
+nav{gap:10px;font-size:11px}nav a:nth-child(2),.help{display:none}
+strong{font-size:14px;gap:8px;letter-spacing:1px}
+#intro{top:13%;width:86vw}h1{font-size:36px;margin:7px 0}
+#description{font-size:12px;min-height:0;margin:5px 0}
+#fly,#full,#home,#art{font-size:11px;padding:7px 10px}
+#stops button{font-size:11px;letter-spacing:0}#options{font-size:11px;justify-content:space-between;gap:4px}
+#time{display:none}#options{margin-bottom:7px}#play{width:23px}
+small{font-size:10px}aside{top:12%;max-height:63vh}
+}
+header,#intro,#options {transition:opacity .6s,transform .6s}
+.flying header:not(:hover),.flying #options:not(:hover){opacity:.14}
+.flying #intro {transform:translateY(-12%);opacity:.9}
+.flying #intro h1{font-size:clamp(32px,3vw,52px)}
+.flying #intro #fly{display:none}
+.flying #description{font-size:14px;max-width:285px}
+.flying .shade{background:linear-gradient(#02081277,transparent 22%,transparent 70%,#01050eeb),linear-gradient(90deg,#020713b3,transparent 36%)}
+@media(max-width:780px){
+  .flying #description{font-size:12px}
+  .flying #intro{top:12%}
+}

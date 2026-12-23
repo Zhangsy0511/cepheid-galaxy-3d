@@ -29,7 +29,7 @@
   var POINT_ALPHA = 0.82;
   var NEAR_STYLE = { symbol: 'circle', alpha: POINT_ALPHA, sizeBoost: 0.15, lineWidth: 0 };
   // 分组拟合中位面（3D 主视图底衬）：每组一张曲面、颜色跟随该组点，25% 透明度，不进图例与悬停
-  var DISK_OPACITY = 0.25;
+  var DISK_OPACITY = 0.10;
   var DISK_GRID = 30;
   // 3D 场景基准（可手动调整）
   var MIN_ZRATIO = 0.28;   // z 轴最小相对高度：避免大距离范围把盘面压成纸片
@@ -48,6 +48,7 @@
   // 场景半宽：银心模式下按可见点的银心距 p99 收紧（否则画面被少量远点撑开、点云缩成一小团）
   function sceneSpan() {
     if (S.origin === 'sun') return S.dmax * 1.05;
+
     var arr = [];
     for (var i = 0; i < M.sid.length; i++) {
       if (M.flag[i] !== 'ok' || M.d[i] > S.dmax) continue;
@@ -56,7 +57,8 @@
     if (!arr.length) return (S.dmax + GC_KPC) * 1.05;
     arr.sort(function (a, b) { return a - b; });
     var p99 = arr[Math.floor((arr.length - 1) * 0.99)];
-    return Math.max(12, p99 * 1.08);
+    const correctedSpan = Math.max(12, p99 * 1.08);
+    return fraction < 1 ? Math.max(correctedSpan, S.dmax * 1.05 * (1 - fraction ** 8)) : correctedSpan;
   }
 
   // eye 为场景归一化坐标（模长 = EYE_SCALE），与数据范围无关
@@ -176,7 +178,8 @@
   function layout3d() {
     var span = sceneSpan();
     var zspan = Math.max(2.2, S.dmax * 0.12);
-    var xTitle = S.origin === 'gc' ? 'X · 朝向太阳 (l=0°) / kpc' : 'X · 指向银心 / kpc';
+    var compact = gd3d.clientWidth < 540;
+    var xTitle = S.origin === 'gc' ? 'X · 朝向太阳 / kpc' : 'X · 指向银心 / kpc';
     return {
       margin: { l: 0, r: 0, t: 4, b: 0 },
       paper_bgcolor: 'rgba(0,0,0,0)',
@@ -187,12 +190,12 @@
       hoverlabel: { bgcolor: '#0e1729', bordercolor: '#3a4d72', font: { color: '#e8eefb', size: 11.5 } },
       scene: {
         bgcolor: 'rgba(0,0,0,0)',
-        xaxis: axis(xTitle, [-span, span]),
-        yaxis: axis('Y · l=90° 方向 / kpc', [-span, span]),
-        zaxis: axis('Z · 北银极 / kpc', [-zspan, zspan]),
+        xaxis: axis(compact ? 'X / kpc' : xTitle, [-span, span]),
+        yaxis: axis(compact ? 'Y / kpc' : 'Y · l=90° 方向 / kpc', [-span, span]),
+        zaxis: axis(compact ? 'Z / kpc' : 'Z · 北银极 / kpc', [-zspan, zspan]),
         aspectmode: 'manual',
         aspectratio: { x: 1, y: 1, z: zRatio(span, zspan) },
-        camera: { eye: CAM[S.cam].eye, up: CAM[S.cam].up, center: { x: 0, y: 0, z: 0 } },
+        camera: { eye: cameraEye(S.cam), up: CAM[S.cam].up, center: { x: 0, y: 0, z: 0 } },
         annotations: refAnnotations(),
         dragmode: 'orbit'
       }
@@ -261,7 +264,7 @@
 
     MODE_META.forEach(function (mm) {
       var idx = groups[mm.key].filter(function (i) {
-        return M.flag[i] === 'ok' && M.d[i] <= S.dmax;
+        return visibleMain(i);
       });
       if (!idx.length) return;
       var gpts = idx.map(function (i) { return [ox(M.x[i]), M.y[i], M.z[i]]; });
@@ -275,7 +278,7 @@
         y: idx.map(function (i) { return M.y[i]; }),
         z: idx.map(function (i) { return M.z[i]; }),
         customdata: idx.map(function (i) {
-          return [M.l[i], M.b[i], M.d[i], M.P[i], M.G[i], M.amp[i],
+          return [M.l[i], M.b[i], Number(M.d[i].toFixed(3)), M.P[i], M.G[i], M.amp[i],
                   M.colfill[i] ? '色指数：同模式中位补值（缺 BP/RP）' : ''];
         }),
         marker: {
@@ -295,7 +298,7 @@
 
     if (S.showNear) {
       var nidx = [];
-      for (var i = 0; i < N.d.length; i++) { if (N.d[i] <= S.dmax) nidx.push(i); }
+      for (var i = 0; i < N.d.length; i++) { if (visibleNear(i)) nidx.push(i); }
       if (nidx.length) {
         var npts = nidx.map(function (k) { return [ox(N.x[k]), N.y[k], N.z[k]]; });
         var nsf = groupSurface(npts, NEAR_COLOR, span);
@@ -307,7 +310,7 @@
           x: nidx.map(function (k) { return ox(N.x[k]); }),
           y: nidx.map(function (k) { return N.y[k]; }),
           z: nidx.map(function (k) { return N.z[k]; }),
-          customdata: nidx.map(function (k) { return [N.l[k], N.b[k], N.d[k], N.P[k], N.G[k], N.amp[k]]; }),
+          customdata: nidx.map(function (k) { return [N.l[k], N.b[k], N.d[k], N.P[k], N.G[k], N.amp[k], "视差测距"]; }),
           marker: {
             size: nidx.map(function (k) { return (nearSize[k] + NEAR_STYLE.sizeBoost) * sizeK; }),
             color: nids.map(function (id) { return hexA(NEAR_COLOR, NEAR_STYLE.alpha); }),
@@ -329,7 +332,7 @@
         x: lowIdx.map(function (i) { return ox(M.x[i]); }),
         y: lowIdx.map(function (i) { return M.y[i]; }),
         z: lowIdx.map(function (i) { return M.z[i]; }),
-        customdata: lowIdx.map(function (i) { return [M.l[i], M.b[i], M.d[i], M.P[i], M.G[i], M.amp[i]]; }),
+        customdata: lowIdx.map(function (i) { return [M.l[i], M.b[i], Number(M.d[i].toFixed(3)), M.P[i], M.G[i], M.amp[i], "超过 100 kpc"]; }),
         marker: { size: 2.2 * sizeK, color: lids.map(function (id) { return hexA(LOW_COLOR, 0.55); }), line: { width: 0 } },
         hovertemplate: hover
       };
@@ -387,13 +390,13 @@
     var mainBins = [], nearBins = [];
     for (k = 0; k < nb; k++) { mainBins.push([]); nearBins.push([]); }
     for (var i = 0; i < M.d.length; i++) {
-      if (M.flag[i] !== 'ok' || M.d[i] > S.dmax) continue;
-      var b = Math.floor(M.d[i] / BIN);
+      if (!visibleMain(i)) continue;
+      var b = Math.min(nb - 1, Math.floor(M.d[i] / BIN));
       if (b >= 0 && b < nb) mainBins[b].push(mainIds[i]);
     }
     for (var j = 0; j < N.d.length; j++) {
-      if (N.d[j] > S.dmax) continue;
-      b = Math.floor(N.d[j] / BIN);
+      if (!visibleNear(j)) continue;
+      b = Math.min(nb - 1, Math.floor(N.d[j] / BIN));
       if (b >= 0 && b < nb) nearBins[b].push(nearIds[j]);
     }
 
@@ -446,7 +449,7 @@
     var traces = [], meta = [];
     var span = sceneSpan();
     MODE_META.forEach(function (mm) {
-      var idx = groups[mm.key].filter(function (i) { return M.flag[i] === 'ok' && M.d[i] <= S.dmax; });
+      var idx = groups[mm.key].filter(function (i) { return visibleMain(i); });
       if (!idx.length) return;
       var ids = idx.map(function (i) { return mainIds[i]; });
       var sizes = idx.map(function (i) { return sizeSub(M.amp[i]); });
@@ -464,7 +467,7 @@
     });
     if (S.showNear) {
       var nidx = [];
-      for (var k = 0; k < N.d.length; k++) { if (N.d[k] <= S.dmax) nidx.push(k); }
+      for (var k = 0; k < N.d.length; k++) { if (visibleNear(k)) nidx.push(k); }
       var nids = nidx.map(function (k) { return nearIds[k]; });
       var nsizes = nidx.map(function (k) { return sizeSub(N.amp[k]); });
       addTrace(traces, meta, {
@@ -488,15 +491,15 @@
     // R 轴单独取跨度：银心距的分布与 3D 场景 span 不同口径（太阳模式下 R 最大可到 dmax + 8.15）
     var rarr = [];
     for (var ri = 0; ri < M.sid.length; ri++) {
-      if (M.flag[ri] === 'ok' && M.d[ri] <= S.dmax) rarr.push(mainRgc[ri]);
+      if (visibleMain(ri)) rarr.push(mainRgc[ri]);
     }
     if (S.showNear) {
-      for (var rk = 0; rk < N.sid.length; rk++) { if (N.d[rk] <= S.dmax) rarr.push(nearRgc[rk]); }
+      for (var rk = 0; rk < N.sid.length; rk++) { if (visibleNear(rk)) rarr.push(nearRgc[rk]); }
     }
     rarr.sort(function (a, b) { return a - b; });
     var span = rarr.length ? Math.max(12, rarr[Math.floor((rarr.length - 1) * 0.99)] * 1.08) : 12;
     MODE_META.forEach(function (mm) {
-      var idx = groups[mm.key].filter(function (i) { return M.flag[i] === 'ok' && M.d[i] <= S.dmax; });
+      var idx = groups[mm.key].filter(function (i) { return visibleMain(i); });
       if (!idx.length) return;
       var ids = idx.map(function (i) { return mainIds[i]; });
       var sizes = idx.map(function (i) { return sizeSub(M.amp[i]); });
@@ -514,7 +517,7 @@
     });
     if (S.showNear) {
       var nidx = [];
-      for (var k = 0; k < N.d.length; k++) { if (N.d[k] <= S.dmax) nidx.push(k); }
+      for (var k = 0; k < N.d.length; k++) { if (visibleNear(k)) nidx.push(k); }
       var nids = nidx.map(function (k) { return nearIds[k]; });
       var nsizes = nidx.map(function (k) { return sizeSub(N.amp[k]); });
       addTrace(traces, meta, {
@@ -560,7 +563,7 @@
   function warnIfDegraded() {
     var msgs = [];
     if (!(M.sid && M.sid.length)) msgs.push('主层数据缺失');
-    if (!(N.sid && N.sid.length)) msgs.push('近距层数据缺失（周光关系副图为空）');
+    if (!(N.sid && N.sid.length)) msgs.push('近距层数据缺失');
     if (!msgs.length) return;
     var hint = document.querySelector('.main3d .hint');
     if (hint) hint.textContent = '⚠ ' + msgs.join('；') + ' · 其余视图与联动仍可用';
@@ -569,7 +572,9 @@
 
   function renderAll() {
     clearHover3d();
+    updateSlice();
     var b3 = build3d();
+    addOverlays(b3.traces);
     meta3d = b3.meta;
     Plotly.react(gd3d, b3.traces, layout3d(), CONF);
 
@@ -585,7 +590,8 @@
     metaSide = bS.meta;
     Plotly.react(gdSide, bS.traces, bS.layout, CONF);
 
-    highlight();
+    if (S.sel) highlight();
+    else { selInfo.textContent = "未选择"; selInfo.classList.remove("on"); }
     clearHover3d();  // 重绘/重着色过程中 Plotly 可能按当前鼠标位置重建卡片，收尾再清一次
   }
 
@@ -599,12 +605,16 @@
         if (!S.sel) on = true;
         else if (Array.isArray(unit)) on = unit.some(function (id) { return S.sel.has(id); });
         else on = S.sel.has(unit);
+        if (gd === gd3d && S.sel) return on ? '#ffdb83' : '#29425d';
         return hexA(m.color, on ? m.alpha : 0.06);
       });
     });
-    Plotly.restyle(gd, { 'marker.color': colors }, idxs);
-
-    // 选中只改颜色，不再放大点径：统一主视图与副图的视觉口径
+    const changes = { 'marker.color': colors };
+    if (gd === gd3d) {
+      changes['marker.size'] = meta.map(m => m.ids.map((id, i) =>
+        S.sel?.size === 1 && S.sel.has(id) ? 12 : m.sizes[i]));
+    }
+    Plotly.restyle(gd, changes, idxs);
   }
 
   function highlight() {
@@ -625,6 +635,8 @@
     gd.addEventListener('mousedown', function (e) { shiftDown = e.shiftKey; });
 
     gd.on('plotly_selected', function (ev) {
+      if (!ev?.points) return;
+      closeArchive();
       var meta = getMeta();
       var baseN = (shiftDown && S.sel) ? S.sel.size : 0;
       var set = baseN ? new Set(S.sel) : new Set();
@@ -667,6 +679,7 @@
       var dval = xr[0] + (e.clientX - br.left) / br.width * (xr[1] - xr[0]);
       var b = Math.floor(dval / BIN);
       if (b < 0 || b >= metaHist[0].ids.length) return;
+      closeArchive();
       var set = new Set();
       metaHist.forEach(function (m) {
         var v = m.ids[b];
@@ -722,12 +735,19 @@
         ? 'X 朝向太阳 · Y 朝 l=90° · Z 指向北银极'
         : 'X 指向银心 · Y 朝 l=90° · Z 指向北银极';
     }
-    var topCap = document.querySelectorAll('.subs .cap span')[2];
+    var topCap = document.getElementById('topOrigin');
     if (topCap) {
       topCap.textContent = S.origin === 'gc' ? '银心为原点 · 框选筛选' : '太阳为原点 · 框选筛选';
     }
     renderAll();
   });
+
+  function cameraEye(kind) {
+    var eye = CAM[kind].eye;
+    // 窄屏为斜视图两侧的坐标标签预留空间。
+    if (kind !== 'oblique' || gd3d.clientWidth >= 540) return eye;
+    return { x: eye.x * 1.48, y: eye.y * 1.48, z: eye.z * 1.48 };
+  }
 
   function setCam(kind) {
     S.cam = kind;
@@ -736,7 +756,7 @@
     });
     document.getElementById('cam' + kind.charAt(0).toUpperCase() + kind.slice(1)).classList.add('active');
     Plotly.relayout(gd3d, {
-      'scene.camera.eye': CAM[kind].eye,
+      'scene.camera.eye': cameraEye(kind),
       'scene.camera.up': CAM[kind].up,
       'scene.camera.center': { x: 0, y: 0, z: 0 }
     });
@@ -766,6 +786,373 @@
     fill('nNearF', DMETA.n_near);
   })();
 
+  // 只更新显示层副本，目录数组始终保留原始精度。
+  const el = id => document.getElementById(id);
+  const cut = { enabled: false, axis: 'X', center: 0, width: 4 };
+  let fraction = 1;
+  let selectedStar = null;
+  let available = [];
+  let playing = false;
+  let touring = false;
+  let paused = false;
+  let elapsed = 0;
+  let chapter = -1;
+  let lastTime = 0;
+  let pendingFrame = 0;
+
+  function median(values) {
+    const a = [...values].sort((a, b) => a - b);
+    const middle = Math.floor(a.length / 2);
+    return a.length % 2 ? a[middle] : (a[middle - 1] + a[middle]) / 2;
+  }
+
+  function inSlice(layer, i) {
+    if (!cut.enabled) return true;
+    const value = cut.axis === 'X' ? ox(layer.x[i]) : layer[cut.axis.toLowerCase()][i];
+    return Math.abs(value - cut.center) <= cut.width / 2;
+  }
+
+  function visibleMain(i) {
+    return M.d[i] <= S.dmax && M.flag[i] === 'ok' && inSlice(M, i);
+  }
+
+  function visibleNear(i) {
+    return S.showNear && N.d[i] <= S.dmax && inSlice(N, i);
+  }
+
+  function updateDistances(percent) {
+    fraction = percent / 100;
+    el('blend').value = percent;
+    el('percent').textContent = percent + '%';
+    el('blendNote').textContent = fraction === 1 ? '主层已改正 · 近距层采用视差距离'
+      : fraction === 0 ? '主层采用未改正的 G 波段距离' : '两套测距结果间的插值，表示估计变化，非恒星运动';
+    const raw = D.main;
+    if (!raw?.dg || !raw?.d) return;
+    M.d = raw.d.map((d, i) => fraction === 1 ? d : raw.dg[i] + (d - raw.dg[i]) * fraction);
+    for (const key of ['x', 'y', 'z']) {
+      M[key] = raw[key].map((v, i) => v * (M.d[i] / raw.d[i]));
+    }
+    M.flag = M.d.map(d => d > 100 ? 'low' : 'ok');
+    mainRgc = M.x.map((x, i) => Math.hypot(x - GC_KPC, M.y[i]));
+    el('median').textContent = median(M.d).toFixed(2);
+    el('far').textContent = M.d.filter(d => d > 100).length;
+  }
+
+  function updateSlice() {
+    el('sectionTools').hidden = !cut.enabled;
+    el('cut').setAttribute('aria-expanded', String(cut.enabled));
+    el('cut').classList.toggle('active', cut.enabled);
+    const span = sceneSpan();
+    const limit = cut.axis === 'Z' ? Math.max(2.2, S.dmax * 0.12) : span;
+    const position = el('position');
+    position.max = Math.floor(limit * 10) / 10;
+    position.min = -Number(position.max);
+    position.value = cut.center;
+    cut.center = Number(position.value);
+    el('axis').value = cut.axis;
+    el('widthKpc').value = cut.width;
+    el('posValue').textContent = cut.center.toFixed(1) + ' kpc';
+    el('widthValue').textContent = cut.width.toFixed(1) + ' kpc';
+    lowIdx = [];
+    M.flag.forEach((flag, i) => {
+      if (flag === 'low' && inSlice(M, i)) lowIdx.push(i);
+    });
+    available = mainIds.filter((id, i) => visibleMain(i)).concat(nearIds.filter((id, i) => visibleNear(i)));
+    if (S.showLow) available.push(...lowIdx.map(i => mainIds[i]));
+    el('inspect').disabled = !available.length;
+    if (cut.enabled) {
+      const heights = available.map(id => (id[0] === 'm' ? M : N).z[Number(id.slice(1))]);
+      const mid = median(heights);
+      const mad = median(heights.map(z => Math.abs(z - mid)));
+      el('sliceStats').textContent = heights.length
+        ? heights.length + ' 颗 · Z 中位 ' + (Math.abs(mid) < .005 ? 0 : mid).toFixed(2) + ' kpc · 中位绝对偏差 ' + mad.toFixed(2) + ' kpc'
+        : '切片内暂无样本，试试增加厚度';
+    }
+    if (selectedStar) closeArchive();
+  }
+
+  function addOverlays(traces) {
+    if (cut.enabled) {
+      const r = sceneSpan();
+      const z = Math.max(2.2, S.dmax * 0.12);
+      const limits = { X: r, Y: r, Z: z };
+      const axes = Object.keys(limits).filter(key => key !== cut.axis);
+      const plane = { type: 'mesh3d', color: '#5eead4', opacity: 0.17,
+        i: [0, 0], j: [1, 2], k: [2, 3], hoverinfo: 'skip', showlegend: false };
+      plane[cut.axis.toLowerCase()] = Array(4).fill(cut.center);
+      plane[axes[0].toLowerCase()] = [-1, 1, 1, -1].map(v => v * limits[axes[0]]);
+      plane[axes[1].toLowerCase()] = [-1, -1, 1, 1].map(v => v * limits[axes[1]]);
+      traces.push(plane);
+      if (el('contextStars').checked) {
+        const context = {type: 'scatter3d', mode: 'markers', x: [], y: [], z: [],
+          marker: {size: 1.5, color: '#3c536f'}, showlegend: false, hoverinfo: 'skip'};
+        for (const layer of S.showNear ? [M, N] : [M]) {
+          layer.d.forEach((d, i) => {
+            const shown = layer.flag[i] === 'low' ? S.showLow : d <= S.dmax;
+            if (shown && !inSlice(layer, i)) {
+              context.x.push(ox(layer.x[i]));
+              context.y.push(layer.y[i]);
+              context.z.push(layer.z[i]);
+            }
+          });
+        }
+        traces.push(context);
+      }
+    }
+    if (fraction > 0 && fraction < 1 && !cut.enabled) {
+      const trail = { type: 'scatter3d', mode: 'lines', x: [], y: [], z: [],
+        line: {color: 'rgba(117,218,255,.32)', width: 1.5}, hoverinfo: 'skip', showlegend: false };
+      for (let i = 0; i < M.d.length; i += 24) {
+        if (!visibleMain(i)) continue;
+        const scale = D.main.dg[i] / D.main.d[i];
+        trail.x.push(ox(D.main.x[i] * scale), ox(M.x[i]), null);
+        trail.y.push(D.main.y[i] * scale, M.y[i], null);
+        trail.z.push(D.main.z[i] * scale, M.z[i], null);
+      }
+      traces.push(trail);
+    }
+  }
+
+  function closeArchive() {
+    selectedStar = null;
+    el('archive').hidden = true;
+  }
+
+  function showArchive(id) {
+    if (!id) return;
+    selectedStar = id;
+    const i = Number(id.slice(1));
+    const main = id[0] === 'm';
+    const layer = main ? M : N;
+    const mode = MODE_META.find(item => item.key === layer.mode[i]);
+    el('archive').hidden = false;
+    el('source').textContent = layer.sid[i];
+    const orb = el('orb');
+    orb.style.animationDuration = Math.max(.6, Math.min(6, layer.P[i] / 2)) + 's';
+    orb.style.setProperty('--peak', String(1 + Math.min(.18, layer.amp[i] / 5)));
+    el('starKind').textContent = main ? mode.label + (layer.colfill[i] ? ' · 色指数补值' : '') : '近距层 · 视差测距';
+    const facts = [
+      ['周期', layer.P[i] + ' 天'], ['光变幅度', layer.amp[i] + ' mag'],
+      ['银经', layer.l[i] + '°'], ['银纬', layer.b[i] + '°'],
+      ['G 星等', layer.G[i] + ' mag'], ['当前距离', layer.d[i].toFixed(2) + ' kpc']
+    ];
+    if (main) facts.push(['改正前', D.main.dg[i] + ' kpc'], ['改正后', D.main.d[i] + ' kpc']);
+    el('facts').replaceChildren();
+    for (const [name, value] of facts) {
+      const item = document.createElement('div');
+      const term = document.createElement('dt');
+      const number = document.createElement('dd');
+      term.textContent = name;
+      number.textContent = value;
+      item.append(term, number);
+      el('facts').append(item);
+    }
+    el('laboratory').href = 'relation.html?layer=' + (main ? 'main' : 'near') + '&sid=' + layer.sid[i];
+    const ctx = el('pulse').getContext('2d');
+    ctx.clearRect(0, 0, 600, 206);
+    ctx.font = '20px system-ui';
+    ctx.fillStyle = '#adc4e2';
+    ctx.strokeStyle = '#29415b';
+    for (const y of [35, 95, 155]) {
+
+      ctx.beginPath(); ctx.moveTo(64, y); ctx.lineTo(580, y); ctx.stroke();
+    }
+    const flux = t => 10 ** (-0.2 * layer.amp[i] * Math.cos(2 * Math.PI * t));
+    const range = flux(.5) - flux(0) || 1;
+    ctx.fillText(flux(.5).toFixed(2), 4, 41);
+    ctx.fillText(flux(0).toFixed(2), 4, 161);
+    ctx.fillText('0', 60, 193); ctx.fillText('0.5', 305, 193); ctx.fillText('1', 570, 193);
+    ctx.beginPath();
+    for (let j = 0; j <= 160; j++) {
+      ctx.lineTo(64 + 516 * j / 160, 155 - 120 * (flux(j / 160) - flux(0)) / range);
+    }
+    ctx.lineWidth = 4; ctx.strokeStyle = '#61e4cf'; ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  function focusStar(id) {
+    if (!id) return;
+    showArchive(id);
+    S.sel = new Set([id]);
+    highlight();
+  }
+
+  function refresh() {
+    clearTimeout(timer);
+    S.sel = null;
+    renderAll();
+  }
+
+  // 六幕共享同一套筛选、视角和档案控件。
+  const scenes = [
+    '从太阳附近出发，观察不同脉动模式的造父变星。',
+    '未改正时，尘埃造成的变暗会让距离看起来更远。',
+    '沿视线插值到改正后的位置，观察主层距离中位数的变化。',
+    '先俯视银道面，再沿 X 轴观察外盘的垂直起伏。',
+    '沿 X 轴移动切片，右侧两张散点图同步显示片内样本。',
+    '聚焦一颗造父变星，查看目录中的周期和振幅。'
+  ];
+  function storyAt(time) {
+    const next = Math.min(5, Math.floor(time / 10));
+    const phase = (time - next * 10) / 10;
+    const changed = next !== chapter;
+    chapter = next;
+    el('progress').value = time;
+    el('narration').textContent = (next + 1) + ' / 6　' + scenes[next];
+    const pct = [100, 0, Math.round(100 * phase), 100, 100, 100][next];
+    const camera = next === 3 ? (phase < .5 ? 'top' : 'warp') : 'oblique';
+    if (changed || pct !== Number(el('blend').value) || next === 4) {
+      closeArchive();
+      cut.enabled = next === 4;
+      if (cut.enabled) Object.assign(cut, {axis: 'X', center: -8 + 16 * phase, width: 4});
+      updateDistances(pct);
+      refresh();
+      if (next === 5) {
+        const example = available.find(id => {
+          const i = Number(id.slice(1));
+          return id.startsWith('n') && N.d[i] > 6 && Math.abs(N.z[i]) < 2 && N.amp[i] > .6;
+        });
+        focusStar(example || available[0]);
+      }
+    }
+    if (camera !== S.cam) setCam(camera);
+  }
+
+  function stopPlayback() {
+    touring = playing = paused = false;
+    cancelAnimationFrame(pendingFrame);
+    el('story').hidden = true;
+    el('tour').textContent = '▶ 故事导览';
+    el('playBlend').textContent = '播放改正';
+  }
+
+  function tick(now) {
+    if (!touring && !playing) return;
+    if (!paused && now - lastTime >= 110) {
+      elapsed += (now - lastTime) / 1000;
+      lastTime = now;
+      if (touring) storyAt(Math.min(60, elapsed));
+      else {
+        updateDistances(Math.min(100, Math.round(100 * elapsed / 8)));
+        refresh();
+      }
+      if (elapsed >= (touring ? 60 : 8)) return stopPlayback();
+    }
+    pendingFrame = requestAnimationFrame(tick);
+  }
+
+  function bindExplorer() {
+    for (const [plot, metadata] of [[gd3d, () => meta3d], [gdTop, () => metaTop], [gdSide, () => metaSide]]) {
+      // Plotly 在二维框选模式下会将单击解释为空选区，按屏幕距离拾取最近星点。
+      if (plot !== gd3d) {
+        let start;
+        plot.addEventListener('pointerdown', event => { start = [event.clientX, event.clientY]; });
+        plot.addEventListener('click', event => {
+          if (!start || Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 4) return;
+          const rect = plot.getBoundingClientRect();
+          const {xaxis, yaxis} = plot._fullLayout;
+          const x = event.clientX - rect.left - xaxis._offset;
+          const y = event.clientY - rect.top - yaxis._offset;
+          if (x < 0 || y < 0 || x > xaxis._length || y > yaxis._length) return;
+          let best = 7;
+          let id;
+          for (const item of metadata()) {
+            const data = plot.data[item.ti];
+            item.ids.forEach((key, i) => {
+              const distance = Math.hypot(xaxis.l2p(data.x[i]) - x, yaxis.l2p(data.y[i]) - y);
+              if (distance < best) { best = distance; id = key; }
+            });
+          }
+          if (id) { stopPlayback(); focusStar(id); }
+        }, true);
+        continue;
+      }
+      // WebGL 会在拖动旋转时清空悬停点，按下时保留命中位置。
+      let hovered = null;
+      let press = null;
+      function identify(event) {
+        const point = event?.points?.[0];
+        const trace = point && metadata().find(item => item.ti === point.curveNumber);
+        return trace?.ids[point.pointNumber];
+      }
+      plot.on('plotly_hover', event => { hovered = identify(event); });
+      plot.on('plotly_unhover', () => { hovered = null; });
+      plot.addEventListener('pointerdown', event => {
+        press = {x: event.clientX, y: event.clientY, id: hovered};
+      }, true);
+      plot.addEventListener('pointerup', event => {
+        if (!press || Math.hypot(press.x - event.clientX, press.y - event.clientY) > 5) return;
+        const id = press.id || hovered;
+        if (id && available.includes(id)) { stopPlayback(); focusStar(id); }
+        press = null;
+      }, true);
+      plot.on('plotly_click', event => {
+        const id = identify(event);
+        if (id && selectedStar !== id) { stopPlayback(); focusStar(id); }
+      });
+      plot.on('plotly_afterplot', () => { hovered = null; });
+    }
+    el('inspect').onclick = () => { stopPlayback(); focusStar(available[0]); };
+    el('another').onclick = () => {
+      stopPlayback();
+      focusStar(available[(available.indexOf(selectedStar) + 1) % available.length]);
+    };
+    el('closeStar').onclick = () => { stopPlayback(); closeArchive(); S.sel = null; highlight(); };
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { stopPlayback(); el('closeStar').click(); }
+    });
+    el('clearSel').addEventListener('click', closeArchive);
+    el('contextStars').onchange = refresh;
+    el('cut').onclick = () => { stopPlayback(); cut.enabled = !cut.enabled; refresh(); };
+    for (const id of ['axis', 'position', 'widthKpc']) {
+      el(id).oninput = () => {
+        stopPlayback();
+        cut.axis = el('axis').value;
+        cut.center = id === 'axis' ? 0 : Number(el('position').value);
+        cut.width = Number(el('widthKpc').value);
+        refresh();
+      };
+    }
+    el('blend').oninput = () => { stopPlayback(); updateDistances(Number(el('blend').value)); refresh(); };
+    el('playBlend').onclick = () => {
+      const wasPlaying = playing;
+      stopPlayback();
+      if (wasPlaying) return;
+      playing = true;
+      el('playBlend').textContent = '停止播放';
+      updateDistances(0); refresh();
+      elapsed = 0; lastTime = performance.now();
+      pendingFrame = requestAnimationFrame(tick);
+    };
+    el('tour').onclick = () => {
+      const wasTouring = touring;
+      stopPlayback();
+      if (wasTouring) return;
+      touring = true; chapter = -1; elapsed = 0;
+      el('story').hidden = false;
+      el('tour').textContent = '结束导览';
+      el('pauseTour').textContent = '暂停';
+      storyAt(0); lastTime = performance.now();
+      pendingFrame = requestAnimationFrame(tick);
+    };
+    el('pauseTour').onclick = () => {
+      paused = !paused; lastTime = performance.now();
+      el('pauseTour').textContent = paused ? '继续' : '暂停';
+    };
+    for (const [id, delta] of [['prev', -1], ['next', 1]]) {
+      el(id).onclick = () => {
+        elapsed = Math.max(0, Math.min(5, chapter + delta)) * 10;
+        storyAt(elapsed); lastTime = performance.now();
+      };
+    }
+    document.querySelector('.controls').addEventListener('input', stopPlayback);
+    document.querySelector('.controls').addEventListener('click', e => {
+      if (e.target.tagName === 'BUTTON') stopPlayback();
+    });
+  }
+
+  updateDistances(100);
+
   warnIfDegraded();
   renderAll();
 
@@ -773,6 +1160,7 @@
   bindSelect(gdTop, function () { return metaTop; });
   bindSelect(gdSide, function () { return metaSide; });
   bindHistClick();
+  bindExplorer();
 
   // 直方图图例：单独显隐主层/近距层柱体；显隐状态由代码显式切换，隐藏后可再点一次恢复
   gdHist.on('plotly_legendclick', function (ev) {
@@ -796,7 +1184,17 @@
     });
   });
 
-  // 窗口尺寸变化后显式重排五张图（Plotly 自带的 responsive 只覆盖 window resize，评审时发现媒体查询切换后 3D 场景尺寸会滞后）
+  // 导览和切片会改变容器高度，即使浏览器窗口保持原尺寸。
+  const observer = new ResizeObserver(entries => {
+    for (const {target} of entries) {
+      if (target.isConnected && target.clientWidth) {
+        Plotly.relayout(target, { width: target.clientWidth, height: target.clientHeight });
+      }
+    }
+  });
+  [gd3d, gdHist, gdTop, gdSide].forEach(plot => observer.observe(plot));
+
+  // 窗口尺寸变化后显式重排四张图（Plotly 自带的 responsive 只覆盖 window resize，评审时发现媒体查询切换后 3D 场景尺寸会滞后）
   var resizeTimer = null;
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);

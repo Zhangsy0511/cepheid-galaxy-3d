@@ -101,13 +101,15 @@
     .subs { grid-template-rows: repeat(2, 260px); }
   }
 </style>
+<link rel="stylesheet" href="layout.css">
 </head>
-<body>
+<body class="index">
   <header>
     <h1>造父变星三维银河系结构探索</h1>
-    <span class="sub">Gaia DR3 · 周光关系测距主样本 <span id="nMain">—</span> 颗 · 视差近距层 <span id="nNear">—</span> 颗 · 三副图刷选联动</span>
-    <nav class="topnav">
-      <a href="index.html" class="active">三维结构探索</a>
+    <span class="sub">Gaia DR3 · 周光关系测距主样本 <span id="nMain">—</span> 颗 · 视差近距层 <span id="nNear">—</span> 颗</span>
+    <nav class="topnav" aria-label="页面导航">
+      <a href="galaxy.html">✦ 星河漫游</a>
+      <a href="index.html" class="active" aria-current="page">三维结构探索</a>
       <a href="relation.html">恒星与距离演示</a>
       <a href="reddening.html">消光改正</a>
     </nav>
@@ -134,12 +136,36 @@
     </div>
   </div>
 
+  <section class="workbench" aria-label="探索工具">
+    <div class="toolrow">
+      <button id="tour" class="primary">▶ 故事导览</button>
+      <button id="inspect">单星档案</button>
+      <label class="correction">消光改正 <input id="blend" type="range" min="0" max="100" value="100"><output id="percent">100%</output></label>
+      <button id="playBlend">播放改正</button>
+      <button id="cut" aria-expanded="false">空间切片</button>
+      <div class="numbers">
+        <span>主层距离中位 <b id="median"></b> kpc</span>
+        <span>超过 100 kpc <b id="far"></b> 颗</span>
+      </div>
+    </div>
+    <div id="sectionTools" class="toolrow" hidden>
+      <label>法向 <select id="axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+      <label>位置 <input type="range" id="position" min="-20" max="20" step=".1" value="0"><output id="posValue"></output></label>
+      <label>厚度 <input type="range" id="widthKpc" min=".2" max="10" step=".2" value="4"><output id="widthValue"></output></label>
+      <label><input id="contextStars" type="checkbox">显示片外背景</label>
+      <span id="sliceStats"></span>
+    </div>
+    <div id="story" class="toolrow" hidden>
+      <button id="prev" aria-label="上一幕">‹</button><button id="pauseTour">暂停</button><button id="next" aria-label="下一幕">›</button>
+      <span id="narration" aria-live="polite"></span><progress id="progress" max="60" value="0"></progress>
+    </div>
+  </section>
   <main>
     <section class="pane main3d">
       <div class="panel">
         <div class="cap"><b>主视图 · 银道直角坐标（银心为原点）</b><span>X 朝向太阳 · Y 朝 l=90° · Z 指向北银极</span></div>
         <div id="view3d" class="plot"></div>
-        <div class="hint">拖动旋转 · 滚轮缩放 · 悬停读取银经 l、银纬 b 与距离 d（kpc）</div>
+        <div class="hint">点击星点查看档案 · 拖动旋转 · 滚轮缩放　<span id="blendNote">主层采用改正后距离，近距层采用视差距离</span></div>
       </div>
     </section>
 
@@ -149,7 +175,7 @@
         <div id="subHist" class="plot"></div>
       </div>
       <div class="panel">
-        <div class="cap"><b>银道面俯视 X–Y</b><span>银心为原点 · 框选筛选</span></div>
+        <div class="cap"><b>银道面俯视 X–Y</b><span id="topOrigin">银心为原点 · 框选筛选</span></div>
         <div id="subTop" class="plot"></div>
       </div>
       <div class="panel">
@@ -159,8 +185,30 @@
     </section>
   </main>
 
+  <aside id="archive" hidden aria-label="单星档案">
+    <button id="closeStar" aria-label="关闭档案">×</button>
+    <small>GAIA DR3　/　单星档案</small>
+    <h2 id="source"></h2>
+    <div id="starKind"></div>
+    <div id="orb" aria-hidden="true"></div>
+    <dl id="facts"></dl>
+    <canvas id="pulse" width="600" height="206"></canvas>
+    <p>星体为加速示意。曲线按目录周期与振幅模拟一个周期。横轴为相位，纵轴为相对亮度。</p>
+    <a id="laboratory">带入三维恒星演示 ↗</a>
+    <button id="another">下一颗</button>
+  </aside>
   <footer>
-    <b>读图提示：</b>在任一二维副图中框选（俯视、剖面）或点击距离柱体，主视图会同步高亮对应恒星、其余点淡出。<b>坐标口径：</b>主视图与俯视副图默认以<b>银心为原点</b>，X 轴朝向太阳（l=0°）、Y 轴朝 l=90°、Z 轴朝北银极，太阳标在 (8.15, 0, 0)、银心在原点，两点之间画虚线、外圈是半径 8.15 kpc 的太阳轨道参考圈；取消“以银心为原点”可切回日心坐标（太阳为原点、X 指向银心），便于与 Gaia 等日心数据直读。剖面副图的横轴始终是银心距 R，与原点开关无关。<b>看翘曲：</b>盘的翘曲在 Y 方向（外盘 l≈90° 一侧抬高、l≈270° 一侧下沉），所以要看薯片形请按“看翘曲”——该视角沿 X 轴看向银心，屏幕横轴为 Y、纵轴为 Z；从 Y 方向看的“侧视”只能看到盘的厚度，看不到翘曲。<b>数据口径：</b>主层距离由 <b>Wesenheit 周光关系</b>推得（<code>W = G − 1.90 (BP−RP)</code>，LMC 两模式各自标定、距离模数 18.477 mag 校准，基频 R²=0.9605 / 泛音 R²=0.9641），等效扣除中位 <span id="agN">2.29</span> mag 的 <i>A</i><sub>G</sub>；近距层由视差 1000/π 独立推得，仅用于交叉校验，其周光图仍是未改正的 G 波段口径，对照说明见「消光改正」页。渲染坐标为上述直角坐标，分析仍以银道坐标 (l, b, d) 表达。<b>低可靠层口径：</b>灰色点为距离 &gt; 100 kpc 的 <span id="lowN">500</span> 颗源（G 波段未改正时为 <span id="lowBefore">—</span> 颗，改正后大幅收缩但仍残留伪远尾部），按定义固定显示、不受“距离上限”滑杆约束，因此会落在主视图坐标框之外，仅用于提示拟合外推区的分布。<b>点径与选中口径：</b>主视图与三张散点副图的点径都由光变幅度线性映射（p5–p95 = 0.160–0.960 mag）：主视图 1.7–5.6 px 并随场景跨度收紧，副图 1.2–3.6 px。选中只改颜色（未选中降到 6% 不透明度），不放大点径，主视图与副图表现一致。<b>两套周光斜率：</b>主层 <span id="nMainF">—</span> 颗的距离由 LMC 两模式 Wesenheit 关系（基频斜率 −3.292、泛音 −3.421）反推；演示页左图只画近距层 <span id="nNearF">—</span> 颗、距离来自视差，用该样本独立拟合的 −1.927 做交叉校验。两者样本、距离来源、消光处理都不同，不能互换或混用。
+    <details><summary>读图指南与测距方法</summary>
+    <div class="guide">
+    <b>读图提示：</b>在任一二维副图中框选（俯视、剖面）或点击距离柱体，主视图会同步高亮对应恒星、其余点淡出。</div>
+    <div class="guide"><b>坐标口径：</b>主视图与俯视副图默认以<b>银心为原点</b>，X 轴从银心朝向太阳、Y 轴朝 l=90°、Z 轴朝北银极，太阳标在 (8.15, 0, 0)、银心在原点，两点之间画虚线、外圈是半径 8.15 kpc 的太阳轨道参考圈；取消“以银心为原点”可切回日心坐标（太阳为原点、X 指向银心），便于与 Gaia 等日心数据直读。剖面副图的横轴始终是银心距 R，与原点开关无关。</div>
+    <div class="guide"><b>看翘曲：</b>盘的翘曲在 Y 方向（外盘 l≈90° 一侧抬高、l≈270° 一侧下沉），所以要看薯片形请按“看翘曲”——该视角沿 X 轴看向银心，屏幕横轴为 Y、纵轴为 Z；从 Y 方向看的“侧视”只能看到盘的厚度，看不到翘曲。</div>
+    <div class="guide"><b>数据口径：</b>主层距离由 <b>Wesenheit 周光关系</b>推得（<code>W = G − 1.90 (BP−RP)</code>，LMC 两模式各自标定、距离模数 18.477 mag 校准，基频 R²=0.9605 / 泛音 R²=0.9641），等效扣除中位 <span id="agN">2.29</span> mag 的 <i>A</i><sub>G</sub>；近距层由视差 1000/π 独立推得，仅用于交叉校验，其周光图仍是未改正的 G 波段口径，对照说明见「消光改正」页。渲染坐标为上述直角坐标，分析仍以银道坐标 (l, b, d) 表达。</div>
+    <div class="guide"><b>低可靠层口径：</b>灰色点为距离 &gt; 100 kpc 的 <span id="lowN">500</span> 颗源（G 波段未改正时为 <span id="lowBefore">—</span> 颗，改正后大幅收缩但仍残留伪远尾部），按定义固定显示、不受“距离上限”滑杆约束，因此会落在主视图坐标框之外，仅用于提示拟合外推区的分布。</div>
+    <div class="guide"><b>点径与选中口径：</b>主视图与两张散点副图的点径都由光变幅度线性映射（p5–p95 = 0.160–0.960 mag）：主视图 1.7–5.6 px 并随场景跨度收紧，副图 1.2–3.6 px。选中后其余样本淡出，单星在三维图中放大并以金色标记。</div>
+    <div class="guide"><b>两套周光斜率：</b>主层 <span id="nMainF">—</span> 颗的距离由 LMC 两模式 Wesenheit 关系（基频斜率 −3.292、泛音 −3.421）反推；演示页左图只画近距层 <span id="nNearF">—</span> 颗、距离来自视差，用该样本独立拟合的 −1.927 做交叉校验。两者样本、距离来源、消光处理都不同，不能互换或混用。
+  </div>
+    </details>
   </footer>
 
   <script src="plotly.min.js"></script>

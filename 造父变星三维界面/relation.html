@@ -105,14 +105,16 @@
     .stage { min-height: 340px; }
   }
 </style>
+<link rel="stylesheet" href="layout.css">
 </head>
-<body>
+<body class="relation">
   <header>
     <h1>恒星脉动与距离演示</h1>
     <span class="sub">Gaia DR3 近距视差样本 · 直观感受造父变星的光变与距离效应</span>
-    <nav class="topnav">
+    <nav class="topnav" aria-label="页面导航">
+      <a href="galaxy.html">✦ 星河漫游</a>
       <a href="index.html">三维结构探索</a>
-      <a href="relation.html" class="active">恒星与距离演示</a>
+      <a href="relation.html" class="active" aria-current="page">恒星与距离演示</a>
       <a href="reddening.html">消光改正</a>
     </nav>
   </header>
@@ -120,6 +122,7 @@
   <main>
     <section class="stage">
       <div id="starMount"></div>
+      <button type="button" id="pauseStar">暂停脉动</button>
       <div class="hint">恒星随周期脉动：最亮时略偏蓝白，最暗时略偏暖；距离越远视亮度按平方反比下降并叠加轻微红化，恒星本身温度与纹理不变。</div>
     </section>
 
@@ -190,7 +193,7 @@
       </div>
 
       <div class="block curve-block">
-        <label class="title">单周期光变曲线（相对亮度 · 白点为当前相位）</label>
+        <label class="title">单周期光变曲线（相对亮度 · 黄点为当前相位）</label>
         <canvas id="lcCanvas" width="300" height="84"></canvas>
       </div>
     </aside>
@@ -208,10 +211,17 @@
   </div>
 
   <footer>
+    <details><summary>脉动模型、距离公式与样本说明</summary>
+    <div class="guide">
     <b>距离模数：</b><code>m = M + 5·log₁₀(d/kpc) + 10</code>；视亮度相对 1 kpc 按平方反比 <code>(1/d)²</code> 衰减，盘面呈现亮度随视亮度同步减弱，远距离叠加轻微消光红化；距离只改变观测呈现，不改变恒星本身的表面温度、纹理与大小。
-    <b>脉动口径：</b>周期 P 内亮度按该星的光变幅度正弦变化（幅度取自近距层 amp 分布的 p5–p95 = 0.16–0.96 mag，按绝对星等在区间内定位，读数面板实时显示；不再是全样本共用的固定值），半径相对变化约 4%，表面色温同步小幅振荡；颜色由色指数 BP−RP 映射（蓝白偏热 → 橙红偏冷）。
-    <b>两模式对照：</b>右下图为 LMC 同距离标定样本，基频横轴用 <code>pf</code>、一阶泛音用实测 <code>p1_o</code>，两条拟合线各自独立；两样本共用距离模数 18.477，此处保留<b>未改正的 G 波段口径</b>，只作模式差异对照，不参与本页 M 与距离联动。三维页主层已改用 Wesenheit 消光改正口径（见「消光改正」页），两页的距离不能直接对比。
-    <b>样本与示意：</b>近距层 <span id="relNearN">—</span> 颗视差测距经典造父变星，类型分段与 M / P 中位、分位区间均取自该样本统计；质量为典型造父变星示意值，半径按 <code>L = 4πR²σT⁴</code> 相对所选预设基线示意联动（R ∝ √L / T²）；勾选「锁定周光关系」时 M 由近距样本独立拟合 <code>M = −1.93·log₁₀P + 0.13</code> 推得，本页面不做新的周光关系拟合，仅作直观演示。
+    </div>
+    <div class="guide"><b>脉动口径：</b>周期 P 内亮度按该星的光变幅度正弦变化（幅度取自近距层 amp 分布的 p5–p95 = 0.16–0.96 mag，按绝对星等在区间内定位，读数面板实时显示；不再是全样本共用的固定值），半径相对变化约 4%，表面色温同步小幅振荡；颜色由色指数 BP−RP 映射（蓝白偏热 → 橙红偏冷）。
+    </div>
+    <div class="guide"><b>两模式对照：</b>右下图为 LMC 同距离标定样本，基频横轴用 <code>pf</code>、一阶泛音用实测 <code>p1_o</code>，两条拟合线各自独立；两样本共用距离模数 18.477，此处保留<b>未改正的 G 波段口径</b>，只作模式差异对照，不参与本页 M 与距离联动。三维页主层已改用 Wesenheit 消光改正口径（见「消光改正」页），两页的距离不能直接对比。
+    </div>
+    <div class="guide"><b>样本与示意：</b>近距层 <span id="relNearN">—</span> 颗视差测距经典造父变星，类型分段与 M / P 中位、分位区间均取自该样本统计；质量为典型造父变星示意值，半径按 <code>L = 4πR²σT⁴</code> 相对所选预设基线示意联动（R ∝ √L / T²）；勾选「锁定周光关系」时 M 由近距样本独立拟合 <code>M = −1.93·log₁₀P + 0.13</code> 推得，本页面不做新的周光关系拟合，仅作直观演示。
+  </div>
+    </details>
   </footer>
 
   <script src="three.min.js"></script>

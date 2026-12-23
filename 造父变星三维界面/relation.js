@@ -245,6 +245,9 @@
     presetSel.appendChild(opt);
   });
   function applyPreset(i) {
+    state.catalogAmp = null;
+    const note = $('catalogNote');
+    if (note) note.remove();
     var p = PRESETS[i];
     presetSel.value = String(i);
     state.preset = p;
@@ -453,6 +456,7 @@
   // 用近距样本 PL_SLOPE / PL_INTER 对应的 P 区间定标，超出区间两端夹取。
   var AMP_LOG_P_LO = Math.log10(1.5), AMP_LOG_P_HI = Math.log10(40);
   function ampOf(m, P) {
+    if (state.catalogAmp != null) return state.catalogAmp;
     if (!(AMP_HI > AMP_LO)) return AMP_MAG;
     var lp = (P && P > 0) ? Math.log10(P) : Math.log10(1.5) + (M_REF - m) / PL_SLOPE;
     var t = clamp((lp - AMP_LOG_P_LO) / (AMP_LOG_P_HI - AMP_LOG_P_LO), 0, 1);
@@ -464,7 +468,7 @@
   function drawLightCurve(phi) {
     if (!lcCanvas) return;
     if (!lcCtx) lcCtx = lcCanvas.getContext('2d');
-    var amp = ampOf(state.M, state.P);
+    var amp = ampOf(state.M, state.P) / 2;
     var g = lcCtx, W = lcCanvas.width, H = lcCanvas.height;
     g.clearRect(0, 0, W, H);
     var fMin = Math.pow(10, -0.4 * amp), fMax = Math.pow(10, 0.4 * amp);
@@ -484,15 +488,23 @@
     g.beginPath(); g.arc(phi * W, yOf(f0), 3.2, 0, 2 * Math.PI); g.fill();
   }
 
+  var pauseButton = document.getElementById('pauseStar');
+  var paused = false;
+  pauseButton.addEventListener('click', function () {
+    paused = !paused;
+    pauseButton.textContent = paused ? '继续脉动' : '暂停脉动';
+  });
+
   function animate(now) {
     var dt = Math.min(0.05, (now - (animate.last || now)) / 1000);
     animate.last = now;
+    if (paused) dt = 0;
     state.phase += (state.flow * dt) / state.P;
     state.rot += dt * 0.25;
 
     var phi = state.phase % 1;
     var cos = Math.cos(2 * Math.PI * phi);
-    var amp = ampOf(state.M, state.P);
+    var amp = ampOf(state.M, state.P) / 2;
     var pulFlux = Math.pow(10, -0.4 * amp * cos);
     var relL = clamp(Math.pow(10, -0.4 * (state.M - M_REF)), 0.5, 1.4);
     var geoFlux = 1 / (state.d * state.d);
@@ -544,6 +556,36 @@
   }
   initTempBar();
   applyPreset(1);
+  // 从档案读取目录值，始终以字符串匹配 19 位 Gaia ID。
+  const query = new URLSearchParams(location.search);
+  const layerName = query.get('layer');
+  const sample = ['main', 'near'].includes(layerName) && window.CEPHEID_DATA[layerName];
+  const row = sample ? sample.sid.indexOf(query.get('sid')) : -1;
+  if (row >= 0) {
+    const color = sample.bprp?.[row];
+    if (Number.isFinite(color)) {
+      applyPreset(color < 1.3 ? 0 : color < 2 ? 1 : color < 3.2 ? 2 : 3);
+      state.bv = color;
+    }
+    state.d = sample.d[row];
+    state.P = sample.P[row];
+    state.M = sample.G[row] - 5 * Math.log10(state.d) - 10;
+    state.catalogAmp = sample.amp[row];
+    for (const [input, value] of [[pSlider, state.P], [dSlider, state.d], [mSlider, state.M]]) {
+      input.min = Math.min(Number(input.min), value);
+      input.max = Math.max(Number(input.max), value);
+      input.step = 'any';
+      input.value = value;
+    }
+    const note = document.createElement('div');
+    note.id = 'catalogNote';
+    note.textContent = 'Gaia DR3 ' + sample.sid[row] +
+      (layerName === 'main' ? ' · 使用改正后距离，颜色为示意值。' : ' · 使用视差距离和目录色指数。') +
+      '周期和振幅来自目录，质量与半径为示意值。M 由 G 与距离反推，未单独扣除 G 波段消光。';
+    document.querySelector('.side').prepend(note);
+    updateReadouts();
+    updateTempMarker();
+  }
   initPLPlot();
   initModePLPlot();
   requestAnimationFrame(animate);
