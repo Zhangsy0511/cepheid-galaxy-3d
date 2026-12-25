@@ -13,11 +13,11 @@
   }
 
   var MODE_META = [
-    { key: 'FUNDAMENTAL', label: '主层 · 基频', color: '#4a86e8' },
-    { key: 'FIRST_OVERTONE', label: '主层 · 一阶泛音', color: '#e08c3c' },
-    { key: 'MULTI', label: '主层 · 多模式', color: '#8f6ad6' }
+    { key: 'FUNDAMENTAL', label: '主层 · 基频', color: '#58a8ff' },
+    { key: 'FIRST_OVERTONE', label: '主层 · 一阶泛音', color: '#ff9f4d' },
+    { key: 'MULTI', label: '主层 · 多模式', color: '#c084ff' }
   ];
-  var NEAR_COLOR = '#39b98a';
+  var NEAR_COLOR = '#3ee6aa';
   var LOW_COLOR = '#7b8798';
   var DMETA = D.meta || {};
   var AMP_LO = (DMETA.amp_range && DMETA.amp_range[0]) || 0.16;
@@ -108,8 +108,8 @@
 
   function clamp01(t) { return Math.max(0, Math.min(1, t)); }
 
-  // 主视图点径：1.7–5.6（再按距离范围收紧）
-  function sizeOf(a) { return 1.7 + 3.9 * clamp01((a - AMP_LO) / (AMP_HI - AMP_LO)); }
+  // 主视图点径：WebGL 星点精灵（对应 6.5–15 精灵尺度，亮核锐利、外晕克制）
+  function sizeOf(a) { return 6.5 + 8.5 * clamp01((a - AMP_LO) / (AMP_HI - AMP_LO)); }
 
   // 副图点径：同一个「光变幅度 → 点径」口径，只是整体更小（1.2–3.6），不另设一套含义
   function sizeSub(a) { return 1.2 + 2.4 * clamp01((a - AMP_LO) / (AMP_HI - AMP_LO)); }
@@ -132,10 +132,124 @@
   var selInfo = document.getElementById('selInfo');
 
   var meta3d = [], metaHist = [], metaTop = [], metaSide = [];
+  var view3d = window.CepheidView3D
+    ? window.CepheidView3D.create(gd3d, {
+        onStarClick: function (id) { stopPlayback(); focusStar(id); }
+      })
+    : null;
 
   function addTrace(list, meta, trace, ids, color, sizes, alpha) {
     meta.push({ ti: list.length, ids: ids, color: color, sizes: sizes, alpha: alpha });
     list.push(trace);
+  }
+
+  function build3dPayload(span) {
+    var zspan = Math.max(2.2, S.dmax * 0.12);
+    var sizeK = Math.min(1, Math.max(0.55, SIZE_BASE_SPAN / Math.max(20, span)));
+    var outGroups = [];
+
+    MODE_META.forEach(function (mm) {
+      var idx = groups[mm.key].filter(function (i) { return visibleMain(i); });
+      if (!idx.length) return;
+      outGroups.push({
+        key: mm.key, label: mm.label, color: mm.color, alpha: 1.0, fitPlane: true,
+        ids: idx.map(function (i) { return mainIds[i]; }),
+        sids: idx.map(function (i) { return M.sid[i]; }),
+        xs: idx.map(function (i) { return ox(M.x[i]); }),
+        ys: idx.map(function (i) { return M.y[i]; }),
+        zs: idx.map(function (i) { return M.z[i]; }),
+        ls: idx.map(function (i) { return M.l[i]; }),
+        bs: idx.map(function (i) { return M.b[i]; }),
+        ds: idx.map(function (i) { return Number(M.d[i].toFixed(3)); }),
+        periods: idx.map(function (i) { return M.P[i]; }),
+        Gs: idx.map(function (i) { return M.G[i]; }),
+        amps: idx.map(function (i) { return M.amp[i]; }),
+        notes: idx.map(function (i) { return M.colfill[i] ? '色指数：同模式中位补值（缺 BP/RP）' : ''; }),
+        sizes: idx.map(function (i) { return mainSize[i] * sizeK; })
+      });
+    });
+
+    if (S.showNear) {
+      var nidx = [];
+      for (var i = 0; i < N.d.length; i++) { if (visibleNear(i)) nidx.push(i); }
+      if (nidx.length) {
+        outGroups.push({
+          key: 'near', label: '近距层 · 视差测距', color: NEAR_COLOR, alpha: 1.0, fitPlane: true,
+          ids: nidx.map(function (k) { return nearIds[k]; }),
+          sids: nidx.map(function (k) { return N.sid[k]; }),
+          xs: nidx.map(function (k) { return ox(N.x[k]); }),
+          ys: nidx.map(function (k) { return N.y[k]; }),
+          zs: nidx.map(function (k) { return N.z[k]; }),
+          ls: nidx.map(function (k) { return N.l[k]; }),
+          bs: nidx.map(function (k) { return N.b[k]; }),
+          ds: nidx.map(function (k) { return N.d[k]; }),
+          periods: nidx.map(function (k) { return N.P[k]; }),
+          Gs: nidx.map(function (k) { return N.G[k]; }),
+          amps: nidx.map(function (k) { return N.amp[k]; }),
+          notes: nidx.map(function () { return '视差测距'; }),
+          sizes: nidx.map(function (k) { return (nearSize[k] + 0.6) * sizeK; })
+        });
+      }
+    }
+
+    if (S.showLow && lowIdx.length) {
+      outGroups.push({
+        key: 'low', label: '低可靠性 · >100 kpc（不受上限约束）', color: LOW_COLOR, alpha: 0.45, fitPlane: false,
+        ids: lowIdx.map(function (i) { return mainIds[i]; }),
+        sids: lowIdx.map(function (i) { return M.sid[i]; }),
+        xs: lowIdx.map(function (i) { return ox(M.x[i]); }),
+        ys: lowIdx.map(function (i) { return M.y[i]; }),
+        zs: lowIdx.map(function (i) { return M.z[i]; }),
+        ls: lowIdx.map(function (i) { return M.l[i]; }),
+        bs: lowIdx.map(function (i) { return M.b[i]; }),
+        ds: lowIdx.map(function (i) { return Number(M.d[i].toFixed(3)); }),
+        periods: lowIdx.map(function (i) { return M.P[i]; }),
+        Gs: lowIdx.map(function (i) { return M.G[i]; }),
+        amps: lowIdx.map(function (i) { return M.amp[i]; }),
+        notes: lowIdx.map(function () { return '超过 100 kpc'; }),
+        sizes: lowIdx.map(function () { return 5.2 * sizeK; })
+      });
+    }
+
+    var context = null;
+    if (cut.enabled && el('contextStars').checked) {
+      context = { x: [], y: [], z: [] };
+      var layersList = S.showNear ? [M, N] : [M];
+      layersList.forEach(function (layer) {
+        layer.d.forEach(function (d, idx2) {
+          var shown = layer.flag[idx2] === 'low' ? S.showLow : d <= S.dmax;
+          if (shown && !inSlice(layer, idx2)) {
+            context.x.push(ox(layer.x[idx2]));
+            context.y.push(layer.y[idx2]);
+            context.z.push(layer.z[idx2]);
+          }
+        });
+      });
+    }
+
+    var trails = [];
+    if (fraction > 0 && fraction < 1 && !cut.enabled) {
+      for (var ti = 0; ti < M.d.length; ti += 18) {
+        if (!visibleMain(ti)) continue;
+        var sc = D.main.dg[ti] / D.main.d[ti];
+        trails.push({
+          x0: ox(D.main.x[ti] * sc), y0: D.main.y[ti] * sc, z0: D.main.z[ti] * sc,
+          x1: ox(M.x[ti]), y1: M.y[ti], z1: M.z[ti]
+        });
+      }
+    }
+
+    return {
+      span: span,
+      zspan: zspan,
+      origin: S.origin,
+      zexag: S.zexag,
+      cam: S.cam,
+      groups: outGroups,
+      slice: { enabled: cut.enabled, axis: cut.axis, center: cut.center, width: cut.width },
+      context: context,
+      trails: trails
+    };
   }
 
   // ---------- 主视图 ----------
@@ -565,10 +679,14 @@
     clearHover3d();
     const span = sceneSpan();
     updateSlice(span);
-    var b3 = build3d(span);
-    addOverlays(b3.traces, span);
-    meta3d = b3.meta;
-    Plotly.react(gd3d, b3.traces, layout3d(span, resetCamera), CONF);
+    if (view3d) {
+      view3d.update(build3dPayload(span), resetCamera);
+    } else {
+      var b3 = build3d(span);
+      addOverlays(b3.traces, span);
+      meta3d = b3.meta;
+      Plotly.react(gd3d, b3.traces, layout3d(span, resetCamera), CONF);
+    }
 
     var bH = buildHist();
     metaHist = bH.meta;
@@ -583,8 +701,12 @@
     Plotly.react(gdSide, bS.traces, bS.layout, CONF);
 
     if (S.sel) highlight();
-    else { selInfo.textContent = "未选择"; selInfo.classList.remove("on"); }
-    clearHover3d();  // 重绘/重着色过程中 Plotly 可能按当前鼠标位置重建卡片，收尾再清一次
+    else {
+      if (view3d) view3d.setSelection(null);
+      selInfo.textContent = "未选择";
+      selInfo.classList.remove("on");
+    }
+    clearHover3d();
   }
 
   function applyMeta(gd, meta) {
@@ -610,7 +732,8 @@
   }
 
   function highlight() {
-    applyMeta(gd3d, meta3d);
+    if (view3d) view3d.setSelection(S.sel);
+    else applyMeta(gd3d, meta3d);
     applyMeta(gdTop, metaTop);
     applyMeta(gdSide, metaSide);
     applyMeta(gdHist, metaHist);
@@ -708,6 +831,10 @@
   });
   document.getElementById('zexag').addEventListener('change', function (e) {
     S.zexag = e.target.checked ? 5 : 1;
+    if (view3d) {
+      view3d.setZExag(S.zexag);
+      return;
+    }
     var span = sceneSpan();
     var zspan = Math.max(2.2, S.dmax * 0.12);
     Plotly.relayout(gd3d, { 'scene.aspectratio.z': zRatio(span, zspan) });
@@ -760,7 +887,8 @@
       document.getElementById(id).classList.remove('active');
     });
     document.getElementById('cam' + kind.charAt(0).toUpperCase() + kind.slice(1)).classList.add('active');
-    Plotly.relayout(gd3d, { 'scene.camera': presetCamera(kind) });
+    if (view3d) view3d.setCamera(kind);
+    else Plotly.relayout(gd3d, { 'scene.camera': presetCamera(kind) });
   }
   document.getElementById('camOblique').addEventListener('click', function () { setCam('oblique'); });
   document.getElementById('camTop').addEventListener('click', function () { setCam('top'); });
@@ -1070,6 +1198,7 @@
         }, true);
         continue;
       }
+      if (plot === gd3d && view3d) continue;
       // WebGL 会在拖动旋转时清空悬停点，按下时保留命中位置。
       let hovered = null;
       let press = null;
@@ -1179,7 +1308,8 @@
   const observer = new ResizeObserver(entries => {
     for (const {target} of entries) {
       if (target.isConnected && target.clientWidth) {
-        Plotly.relayout(target, { width: target.clientWidth, height: target.clientHeight });
+        if (target === gd3d && view3d) view3d.resize();
+        else Plotly.relayout(target, { width: target.clientWidth, height: target.clientHeight });
       }
     }
   });
@@ -1190,7 +1320,8 @@
   window.addEventListener('resize', function () {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
-      [gd3d, gdHist, gdTop, gdSide].forEach(function (gd) {
+      if (view3d) view3d.resize();
+      [gdHist, gdTop, gdSide].forEach(function (gd) {
         try { Plotly.Plots.resize(gd); } catch (e) { /* 忽略 */ }
       });
     }, 150);

@@ -104,7 +104,113 @@ header h1::before {
 .panel, .chart-panel, .stage, .side, .step, .lede, .tablewrap {
   border-radius: 12px; background: linear-gradient(145deg, #112037, #0b1527);
 }
-.main3d .panel, .stage { background: radial-gradient(ellipse at 50% 49%, #142846, #070f20 74%); }
+.main3d .panel, .stage {
+  background:
+    radial-gradient(ellipse 48% 40% at 50% 48%, rgba(56, 132, 232, 0.14), transparent 70%),
+    radial-gradient(ellipse 76% 68% at 50% 50%, #091529, #030711 78%);
+  border-color: #253d60;
+  box-shadow: inset 0 0 64px rgba(56, 146, 255, 0.08), 0 14px 40px rgba(1, 5, 16, 0.62);
+}
+.controls button.active {
+  background: linear-gradient(135deg, #254f8a, #1a3966);
+  border-color: #66b4ff;
+  box-shadow: 0 0 14px rgba(102, 180, 255, 0.28);
+}
+.toolrow .active {
+  background: linear-gradient(135deg, #165352, #123c42);
+  border-color: #6ae1cc;
+  color: #b4fff2;
+  box-shadow: 0 0 14px rgba(106, 225, 204, 0.24);
+}
+
+/* 星河同源 Three.js 3D 主视图与毛玻璃叠加层 */
+.gl3d-host { position: relative; overflow: hidden; user-select: none; }
+.gl3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.gl3d-canvas:active { cursor: grabbing; }
+.gl3d-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.gl3d-legend {
+  position: absolute; left: 12px; top: 12px; z-index: 4;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 8px 11px; border-radius: 10px;
+  background: rgba(6, 14, 28, 0.72); border: 1px solid rgba(110, 168, 228, 0.24);
+  backdrop-filter: blur(10px); pointer-events: auto;
+}
+.gl3d-leg-item {
+  display: flex; align-items: center; gap: 8px; padding: 2px 3px;
+  background: none; border: 0; color: #d5e5fa; font: inherit; font-size: 11.5px;
+  cursor: pointer; text-align: left; transition: opacity .18s;
+}
+.gl3d-leg-item i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.gl3d-leg-item:hover { color: #fff; }
+.gl3d-leg-item.off { opacity: 0.34; text-decoration: line-through; }
+.gl3d-pills {
+  position: absolute; right: 12px; top: 12px; z-index: 4;
+  display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+  pointer-events: auto;
+}
+.gl3d-pill {
+  font: inherit; font-size: 11.5px; color: #9eb7d8;
+  background: rgba(6, 15, 30, 0.72); border: 1px solid rgba(116, 168, 224, 0.26);
+  border-radius: 999px; padding: 4px 10px; cursor: pointer;
+  backdrop-filter: blur(10px); transition: all .18s;
+}
+.gl3d-pill:hover { color: #eaf6ff; border-color: rgba(140, 214, 255, 0.55); }
+.gl3d-pill.active {
+  color: #a6f2ff; border-color: rgba(110, 226, 245, 0.58);
+  background: rgba(14, 46, 70, 0.74); box-shadow: 0 0 12px rgba(94, 216, 255, 0.2);
+}
+.gl3d-zbadge {
+  position: absolute; right: 12px; top: 46px; z-index: 3;
+  font-size: 11px; color: #ffda98; letter-spacing: .3px;
+  padding: 4px 10px; border-radius: 8px;
+  background: rgba(34, 24, 8, 0.72); border: 1px solid rgba(255, 206, 114, 0.38);
+  backdrop-filter: blur(8px);
+}
+.gl3d-pin {
+  position: absolute; top: 0; left: 0; z-index: 3;
+  white-space: nowrap; font-size: 12px; font-weight: 600; letter-spacing: .5px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+.gl3d-pin::before {
+  content: ''; display: inline-block; width: 20px; border-top: 1px solid currentColor;
+  opacity: 0.72; transform: rotate(-36deg); transform-origin: left;
+  margin-right: 4px; vertical-align: -11px;
+}
+.gl3d-pin-sun { color: #ffd97d; }
+.gl3d-pin-gc { color: #ffa0b5; }
+.gl3d-compass {
+  position: absolute; top: 0; left: 0; z-index: 2;
+  white-space: nowrap; font-size: 11px; color: rgba(176, 216, 255, 0.76);
+  letter-spacing: .4px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.98), 0 0 10px rgba(3, 10, 24, 0.9);
+}
+.gl3d-reticle, .gl3d-focus-ring {
+  position: absolute; top: 0; left: 0; z-index: 4; border-radius: 50%;
+}
+.gl3d-reticle {
+  width: 22px; height: 22px;
+  border: 1px solid rgba(180, 238, 255, 0.88);
+  box-shadow: 0 0 10px rgba(114, 218, 255, 0.55);
+}
+.gl3d-focus-ring {
+  width: 30px; height: 30px;
+  border: 1.5px solid #ffe08a;
+  box-shadow: 0 0 16px rgba(255, 214, 102, 0.75), inset 0 0 8px rgba(255, 214, 102, 0.35);
+}
+.gl3d-hover {
+  position: absolute; top: 0; left: 0; z-index: 6;
+  min-width: 208px; padding: 9px 12px; border-radius: 10px;
+  background: rgba(7, 15, 29, 0.88); border: 1px solid rgba(126, 188, 246, 0.38);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); backdrop-filter: blur(12px);
+  color: #cfe0f6; font-size: 11.5px; line-height: 1.65;
+}
+.gl3d-hover b { color: #f3f9ff; font-weight: 600; }
+.gl3d-hv-title {
+  display: flex; align-items: center; gap: 7px; margin-bottom: 4px;
+  padding-bottom: 4px; border-bottom: 1px solid rgba(120, 168, 224, 0.22);
+  color: #eaf5ff; font-weight: 600;
+}
+.gl3d-hv-title i { width: 8px; height: 8px; border-radius: 50%; }
+.gl3d-hv-note { color: #ffd97d; margin-top: 2px; }
 .cap, .hint { background: #101e32; }
 .controls { background: #0b1729; }
 .workbench { padding: 0 18px; background: #101f34; border-bottom: 1px solid var(--line); }
