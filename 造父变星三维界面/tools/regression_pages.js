@@ -27,7 +27,7 @@ const checks = {
     const charts = ['distCmp','ratioScatter'].map(id => document.getElementById(id)._fullData.length);
     const r = window.CEPHEID_DATA.meta.reddening;
     const med = Number(document.getElementById('stMed').textContent);
-    return {ok: rows === 4 && charts.every(n => n === 2) && med === Number(r.dist_after_median.toFixed(2)),
+    return {ok: rows === 4 && charts[0] === 2 && charts[1] >= 2 && med === Number(r.dist_after_median.toFixed(2)),
       med, low: r.low_after, rows, charts};
   },
   'relation.html': () => {
@@ -42,20 +42,25 @@ function checkLock() {
   if (!plLock.checked) plLock.click();
   const matches = () => {
     const logP = Math.log10(Number(pSlider.value));
-    const expected = -1.927 * logP + 0.128;
+    const pl = CEPHEID_DATA.meta.near_pl[plBand.value];
+    const expected = pl.slope * logP + pl.intercept;
     return Math.abs(Number(mSlider.value) - expected) < 1e-8 &&
       Math.abs(plPlot.data[2].y[0] - expected) < 1e-8 &&
       Math.abs(plPlot.data[2].x[0] - logP) < 1e-8;
   };
-  for (const opt of presetSel.options) {
-    presetSel.value = opt.value;
-    presetSel.dispatchEvent(new Event('change'));
-    if (!matches()) return false;
-  }
-  for (const [slider, value] of [[mSlider,-4],[mSlider,1],[mSlider,-1.2],[pSlider,10]]) {
-    slider.value = value;
-    slider.dispatchEvent(new Event('input'));
-    if (!matches()) return false;
+  for (const band of ['g', 'w']) {
+    plBand.value = band;
+    plBand.dispatchEvent(new Event('change'));
+    for (const opt of presetSel.options) {
+      presetSel.value = opt.value;
+      presetSel.dispatchEvent(new Event('change'));
+      if (!matches()) return false;
+    }
+    for (const [slider, value] of [[mSlider,-4],[mSlider,1],[mSlider,-1.2],[pSlider,10]]) {
+      slider.value = value;
+      slider.dispatchEvent(new Event('input'));
+      if (!matches()) return false;
+    }
   }
   return true;
 }

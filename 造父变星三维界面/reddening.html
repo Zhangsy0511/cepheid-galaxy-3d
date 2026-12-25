@@ -3,119 +3,183 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>消光改正 · Wesenheit 口径说明 · Gaia DR3 造父变星</title>
+<link rel="icon" href="data:,">
+<title>周光关系与消光对照 · Gaia DR3 造父变星</title>
 <style>
   :root {
     --bg: #0a0f1c;
     --panel: #121a2c;
     --panel-2: #0f1626;
+    --panel-head: #0d1524;
     --line: #1f2b44;
     --text: #e8eefb;
-    --muted: #93a3bd;
+    --muted: #a2b1c8;
     --accent: #4a86e8;
+    --cyan: #22d3ee;
     --warm: #e08c3c;
+    --green: #39b98a;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body {
     background: var(--bg); color: var(--text);
     font-family: "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", "Segoe UI", sans-serif;
-    min-height: 100vh; display: flex; flex-direction: column;
+    min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+    font-size: 14px; line-height: 1.65;
   }
-
+  button, input, select { font: inherit; }
+  button, select, input[type="number"] { min-height: 34px; }
+  button { cursor: pointer; }
+  button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--cyan); outline-offset: 2px;
+  }
   header {
     padding: 14px 20px 10px; border-bottom: 1px solid var(--line);
     display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
   }
-  header h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: .5px; }
+  header h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: .3px; }
   header .sub { font-size: 12px; color: var(--muted); }
   .topnav { display: flex; gap: 8px; margin-left: auto; }
   .topnav a {
     color: var(--muted); text-decoration: none; font-size: 12.5px;
-    padding: 4px 11px; border-radius: 6px; border: 1px solid transparent;
+    padding: 5px 11px; border-radius: 6px; border: 1px solid transparent;
+    transition: color .16s ease, background .16s ease;
   }
   .topnav a.active { color: var(--text); background: #1b2740; border-color: var(--line); }
-  .topnav a:hover { color: var(--text); }
-
-  .wrap { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-
+  .topnav a:hover { color: var(--text); background: #16223a; }
+  .wrap { padding: 12px; display: flex; flex-direction: column; gap: 16px; }
   .lede {
     background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
     padding: 14px 16px; display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
   }
-  .lede p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.85; flex: 1 1 420px; }
-  .lede p b { color: #b9c9e4; }
+  .lede p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.8; flex: 1 1 460px; max-width: 75ch; }
+  .lede p b { color: #c4d2e9; }
+  code { color: #d2def1; background: #16223a; padding: 1px 5px; border-radius: 4px; font-family: Consolas, "Courier New", monospace; }
   .stats { display: flex; gap: 10px; flex-wrap: wrap; }
-  .stat {
-    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
-    padding: 9px 13px; min-width: 128px;
-  }
-  .stat .k { font-size: 10.5px; color: var(--muted); }
-  .stat .v { font-size: 17px; font-variant-numeric: tabular-nums; margin-top: 3px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 13px; min-width: 132px; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .stat .v { font-size: 18px; font-variant-numeric: tabular-nums; margin-top: 3px; }
   .stat .v small { font-size: 11px; color: var(--muted); margin-left: 3px; }
-  .stat .d { font-size: 10.5px; color: var(--warm); margin-top: 2px; }
-
-  .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .step {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-    padding: 13px 15px; display: flex; gap: 11px; align-items: flex-start;
+  .stat .d { font-size: 11px; color: #f0a75a; margin-top: 2px; }
+  details.method { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  details.method summary { cursor: pointer; padding: 10px 2px; color: #c4d2e9; font-weight: 600; }
+  .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 0 12px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .step .no { color: var(--cyan); font-family: Consolas, monospace; font-size: 12px; }
+  .step .txt { font-size: 13px; line-height: 1.8; color: var(--muted); }
+  .step .txt b { color: #c4d2e9; }
+  .analysis { display: flex; flex-direction: column; gap: 12px; }
+  .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .section-head h2 { margin: 0; font-size: 17px; color: #d4e0f2; }
+  .section-head p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; max-width: 75ch; }
+  .scope { color: #8edce7; font-size: 11px; border: 1px solid #245269; border-radius: 5px; padding: 3px 8px; white-space: nowrap; }
+  .toolbar {
+    display: flex; align-items: end; gap: 10px; flex-wrap: wrap;
+    background: var(--panel-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 12px;
   }
-  .step .no {
-    flex: 0 0 24px; height: 24px; border-radius: 50%;
-    background: #1b2740; border: 1px solid var(--line); color: #c9d7ef;
-    font-size: 12px; display: flex; align-items: center; justify-content: center;
+  .control { display: flex; flex-direction: column; gap: 3px; }
+  .control > span { color: var(--muted); font-size: 11px; }
+  select, input[type="number"] {
+    background: #131f34; color: var(--text); border: 1px solid #2a3a57; border-radius: 5px; padding: 5px 8px;
   }
-  .step .txt { font-size: 12.3px; line-height: 1.8; color: var(--muted); }
-  .step .txt b { color: #b9c9e4; }
-  .step .txt code {
-    color: #c9d7ef; background: #16223a; padding: 1px 5px; border-radius: 4px;
-    font-family: Consolas, "Courier New", monospace; font-size: 11.5px;
+  input[type="number"] { width: 96px; }
+  .btn {
+    background: #1c3852; color: #dff8fb; border: 1px solid #2c6373; border-radius: 5px; padding: 5px 13px;
+    transition: background .16s ease, transform .16s ease;
   }
-
-  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .chart-panel {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-    overflow: hidden; min-height: 250px; display: flex; flex-direction: column;
-  }
-  .cap {
-    font-size: 12px; color: var(--muted); padding: 6px 10px;
-    border-bottom: 1px solid var(--line); background: #0d1524;
-    display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  }
-  .cap b { color: #b9c9e4; font-weight: 600; }
-  #distCmp { height: 250px; }
-  #ratioScatter { height: 250px; }
-
-  .tablewrap {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-    padding: 12px 15px 14px;
-  }
-  .tablewrap h2 { font-size: 13px; margin: 0 0 9px; color: #b9c9e4; font-weight: 600; }
+  .btn:hover { background: #24506a; }
+  .btn:active { transform: translateY(1px); }
+  .btn.secondary { background: #1b2740; color: #c4d2e9; border-color: #2a3a57; }
+  .status { color: var(--muted); font-size: 12px; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .charts-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .chart-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-height: 260px; display: flex; flex-direction: column; }
+  .cap { font-size: 12px; color: var(--muted); padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--panel-head); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .cap b { color: #c4d2e9; font-weight: 600; }
+  #fitPlot, #residPlot { height: 310px; }
+  #distCmp, #ratioScatter { height: 290px; }
+  #latitudePlot { height: 280px; }
+  #casePlot { height: 170px; }
+  #sensitivityPlot { height: 260px; }
+  .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .metric { padding: 9px 12px; border-right: 1px solid var(--line); }
+  .metric:last-child { border-right: 0; }
+  .metric .k { display: block; color: var(--muted); font-size: 11px; }
+  .metric .v { display: block; margin-top: 2px; color: #dce8f8; font: 600 16px Consolas, monospace; }
+  .tablewrap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+  .tablewrap h3 { font-size: 13px; margin: 0 0 9px; color: #c4d2e9; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
-  th { color: var(--muted); font-weight: 500; font-size: 11.5px; }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; }
   tr.hl td { color: #dbe6f8; }
-  tr.hl td:nth-child(5) { color: #39b98a; }
-  .note { font-size: 11px; color: var(--muted); margin-top: 7px; line-height: 1.7; }
-
-  footer {
-    font-size: 11.5px; color: var(--muted); padding: 10px 20px 14px;
-    border-top: 1px solid var(--line); line-height: 1.75; margin-top: auto;
+  .table-link { background: transparent; color: #8edce7; border: 0; padding: 3px 0; min-height: 28px; text-decoration: underline; text-underline-offset: 3px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.75; }
+  .distance-lower { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 12px; }
+  .case-workbench { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .case-list { display: flex; flex-direction: column; gap: 6px; }
+  .case-choice { text-align: left; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; }
+  .case-choice b { display: block; color: #c4d2e9; font-size: 12.5px; }
+  .case-choice span { display: block; font-size: 11px; margin-top: 2px; }
+  .case-choice:hover { background: #17243b; }
+  .case-choice.active { border-color: #2c6373; background: #172b3d; }
+  .case-choice.active b { color: #8edce7; }
+  .inspector { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .inspector-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+  .inspector-head h3 { margin: 0; font: 600 15px Consolas, monospace; overflow-wrap: anywhere; }
+  .inspector-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+  .badge { color: #8edce7; background: #173142; border: 1px solid #245269; border-radius: 4px; padding: 2px 7px; font-size: 11px; white-space: nowrap; }
+  .case-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 12px; padding: 12px 14px; }
+  .case-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; align-content: start; }
+  .field .k { color: var(--muted); font-size: 11px; }
+  .field .v { color: #dce8f8; font: 13px Consolas, "Microsoft YaHei", monospace; margin-top: 1px; }
+  .case-wide { grid-column: 1 / -1; }
+  .case-actions { display: flex; gap: 10px; align-items: center; padding: 0 14px 12px; flex-wrap: wrap; }
+  .case-actions a { color: #8edce7; font-size: 12px; text-underline-offset: 3px; }
+  .sensitivity { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 12px; }
+  .sensitivity-copy { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .sensitivity-copy p { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); }
+  .range-value { font: 600 18px Consolas, monospace; color: #8edce7; }
+  .sens-readout { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  footer { font-size: 12px; color: var(--muted); padding: 12px 20px 16px; border-top: 1px solid var(--line); line-height: 1.8; margin-top: auto; }
+  footer b { color: #c4d2e9; }
+  .empty { padding: 24px; color: var(--muted); text-align: center; }
+  @media (max-width: 1150px) {
+    .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .metric:nth-child(3) { border-right: 0; }
+    .metric:nth-child(-n+3) { border-bottom: 1px solid var(--line); }
+    .distance-lower, .sensitivity { grid-template-columns: 1fr; }
   }
-  footer b { color: #b9c9e4; font-weight: 600; }
-  footer code { color: #c9d7ef; background: #16223a; padding: 1px 5px; border-radius: 4px; }
-
-  @media (max-width: 1000px) {
-    .steps, .charts-row { grid-template-columns: 1fr; }
+  @media (max-width: 900px) {
+    .steps, .charts-row, .case-workbench, .case-grid { grid-template-columns: 1fr; }
+    .case-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .status { flex-basis: 100%; margin-left: 0; }
+  }
+  @media (max-width: 520px) {
+    header { padding: 12px; }
+    .topnav { margin-left: 0; width: 100%; }
+    .topnav a { padding: 8px; }
+    .wrap { padding: 8px; }
+    .case-list { grid-template-columns: 1fr; }
+    .case-fields { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .metric, .metric:nth-child(3) { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .metric:nth-child(even) { border-right: 0; }
+    button, select, input[type="number"] { min-height: 44px; }
+    .toolbar { align-items: stretch; }
+    .control { flex: 1 1 130px; }
+    .control select, .control input { width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
   }
 </style>
 <link rel="stylesheet" href="layout.css">
 </head>
 <body class="reddening">
   <header>
-    <h1>消光改正</h1>
-    <span class="sub">Wesenheit 组合星等 · 主层 <span id="rNMain">—</span> 颗距离口径修正说明</span>
+    <h1>周光关系与消光对照</h1>
+    <span class="sub">LMC 分模式复算 · 主层 <span id="rNMain">—</span> 颗距离差异 · 典型个例</span>
     <nav class="topnav" aria-label="页面导航">
       <a href="galaxy.html">✦ 星河漫游</a>
       <a href="index.html">三维结构探索</a>
@@ -127,103 +191,136 @@
   <div class="wrap">
     <section class="lede">
       <p>
-        银河系盘上的尘埃会吸收并散射星光，同一颗星在相同距离下会显得更暗，观测星等 <b>m</b> 随之增大。
-        周光关系给出的是内禀 M，若直接用观测星等套距离模数 <code>m − M = 5 log₁₀(d/pc) − 5</code>，
-        消光 <b>A</b> 会被整体当成距离：<b>d ∝ 10<sup>A/5</sup></b>，A = 2 mag 时距离就放大 2.5 倍。
-        本页记录本项目如何用 <b>Wesenheit 组合星等</b>把这段偏差从主层距离里扣掉，以及扣掉之后数据发生了什么变化。
+        银河系盘上的尘埃会吸收并散射星光，使观测星等 <b>m</b> 增大。若直接用观测星等套距离模数
+        <code>m − M = 5 log₁₀(d/pc) − 5</code>，消光 <b>A</b> 会被误当成距离：<b>d ∝ 10<sup>A/5</sup></b>，
+        A = 2 mag 时距离约放大 2.5 倍。这里用 <code>W = G − 1.90(BP−RP)</code> 对照两套口径，
+        并把整体结论拆成<b>可复算的拟合、可筛选的距离差异和可核查的单星个例</b>。
       </p>
       <div class="stats">
-        <div class="stat">
-          <div class="k">主层距离中位</div>
-          <div class="v"><span id="stMed">—</span><small>kpc</small></div>
-          <div class="d" id="stMedFrom">改正前 —</div>
-        </div>
-        <div class="stat">
-          <div class="k">等效消光 A<sub>G</sub> 中位</div>
-          <div class="v"><span id="stAg">—</span><small>mag</small></div>
-          <div class="d" id="stAgRange">16–84 分位 —</div>
-        </div>
-        <div class="stat">
-          <div class="k">低可靠层（&gt;100 kpc）</div>
-          <div class="v"><span id="stLow">—</span><small>颗</small></div>
-          <div class="d" id="stLowFrom">改正前 —</div>
-        </div>
+        <div class="stat"><div class="k">主层距离中位</div><div class="v"><span id="stMed">—</span><small>kpc</small></div><div class="d" id="stMedFrom">改正前 —</div></div>
+        <div class="stat"><div class="k">等效消光 A<sub>G</sub> 中位</div><div class="v"><span id="stAg">—</span><small>mag</small></div><div class="d" id="stAgRange">16–84 分位 —</div></div>
+        <div class="stat"><div class="k">低可靠层（&gt;100 kpc）</div><div class="v"><span id="stLow">—</span><small>颗</small></div><div class="d" id="stLowFrom">改正前 —</div></div>
       </div>
     </section>
 
-    <section class="steps">
-      <div class="step">
-        <div class="no">1</div>
-        <div class="txt">
-          <b>问题：一条零消光改正的周光关系。</b>
-          原主层距离由 <code>M_G = −2.777 log P − 1.128</code>（LMC 基频 <span id="rGFundN">—</span> 颗，距离模数 18.477）反推，
-          等价于假定视线方向 A<sub>G</sub> = 0。但 75% 的主层恒星 |b| &lt; 5°，内盘 A<sub>G</sub> 普遍 2–3 mag，
-          于是中位距离被抬到 <span id="rBeforeMed">—</span> kpc、<span id="rPct">—</span> 的源落到 100 kpc 之外。
-        </div>
+    <details class="method">
+      <summary>方法与数据口径（展开查看四步处理）</summary>
+      <div class="steps">
+        <div class="step"><div class="no">01</div><div class="txt"><b>问题：零消光假设。</b>原 G 波段基频关系为 <code>M_G = −2.777 log P − 1.128</code>。消光会被距离模数吸收，使 <code>d ∝ 10^(A/5)</code>。</div></div>
+        <div class="step"><div class="no">02</div><div class="txt"><b>组合星等。</b><code>W = G − 1.90(BP−RP)</code> 沿红化矢量投影，使 W 与 A<sub>G</sub> 近似解耦；系数 1.90 来自 Gaia DR3 标定定义。</div></div>
+        <div class="step"><div class="no">03</div><div class="txt"><b>LMC 分模式标定。</b>基频 <span id="rWFundN">—</span> 颗、泛音 <span id="rWOverN">—</span> 颗分别拟合；G 波段基频使用 <span id="rGFundN">—</span> 颗。R² 对照见下表。</div></div>
+        <div class="step"><div class="no">04</div><div class="txt"><b>逐星距离。</b>基频用 <code>pf</code>，泛音用 <code>p1_o</code>；多模式优先基频。缺 BP/RP 的 <span id="rFillN">—</span> 颗按同模式中位补值，并保留补值标记。</div></div>
       </div>
-      <div class="step">
-        <div class="no">2</div>
-        <div class="txt">
-          <b>办法：把红化方向压成一个组合量。</b>
-          尘埃消光随波长变化，蓝端比红端更暗，所以观测点在 (BP−RP, G) 平面上沿红化矢量平移。
-          取 <code>W = G − 1.90 (BP − RP)</code>，红化矢量在该方向上的投影被抵消，W 与 A<sub>G</sub> 近似无关，
-          只剩「亮度」这一个自由度。系数 1.90 采用 Gaia DR3 造父标定中的定义，不是本项目拟合的经验值。
-        </div>
+    </details>
+
+    <section class="analysis" id="fit-analysis">
+      <div class="section-head">
+        <div><h2>分模式复算拟合</h2><p>切换模式、星等口径或周期范围后，从随库 LMC 散点重新做最小二乘拟合。复算只用于检验，不会改写主层发布距离。</p></div>
+        <span class="scope">真实散点 · 浏览器内复算</span>
       </div>
-      <div class="step">
-        <div class="no">3</div>
-        <div class="txt">
-          <b>重标定：在 LMC 上重拟合两模式。</b>
-          LMC 样本近似同距离、视线消光近似同一片尘埃，正好当「零相对消光」的标尺。
-          用 W 重拟合后，基频 <span id="rWFundN">—</span> 颗 R² <span id="rWFundR2">—</span>、一阶泛音 <span id="rWOverN">—</span> 颗 R² <span id="rWOverR2">—</span>，
-          相比 G 波段的 <span id="rGFundR2">—</span> / <span id="rGOverR2">—</span>，散点明显收窄——这就是消光被扣掉的直接证据。
-        </div>
+      <div class="toolbar" aria-label="拟合控制">
+        <label class="control"><span>脉动模式</span><select id="fitMode"><option value="fundamental">基频 · pf</option><option value="overtone">一阶泛音 · p1_o</option></select></label>
+        <label class="control"><span>星等口径</span><select id="fitBand"><option value="g">G · 未消光改正</option><option value="w" selected>W · Wesenheit</option></select></label>
+        <label class="control"><span>周期下限 / d</span><input id="fitPMin" type="number" min="0" step="0.1" value="0"></label>
+        <label class="control"><span>周期上限 / d</span><input id="fitPMax" type="number" min="0.1" step="1" value="200"></label>
+        <button class="btn" id="fitApply" type="button">复算拟合</button>
+        <button class="btn secondary" id="fitReset" type="button">恢复全样本</button>
+        <span class="status" id="fitStatus" aria-live="polite">—</span>
       </div>
-      <div class="step">
-        <div class="no">4</div>
-        <div class="txt">
-          <b>落地：逐颗反推距离并接回页面。</b>
-          基频用 <code>pf</code> + 基频关系，一阶泛音用实测 <code>p1_o</code> + 泛音关系，
-          多模式源优先基频周期、缺基频周期时退回泛音关系；
-          由 <code>μ = W − W_fit(log P)</code> 得 <code>d = 10<sup>(μ−10)/5</sup></code>，
-          重算 X/Y/Z 与全部派生图层。缺 BP/RP 的 <span id="rFillN">—</span> 颗按同模式色指数中位补值，并在口径中标注。
-        </div>
+      <div class="charts-row">
+        <div class="chart-panel"><div class="cap"><b>周光关系</b><span>实线：当前复算 · 虚线：随库标定</span></div><div id="fitPlot"></div></div>
+        <div class="chart-panel"><div class="cap"><b>拟合残差</b><span>观测值 − 当前拟合值 · 虚线为 ±1σ</span></div><div id="residPlot"></div></div>
+      </div>
+      <div class="metrics" aria-label="当前拟合参数">
+        <div class="metric"><span class="k">样本 N</span><span class="v" id="fitN">—</span></div>
+        <div class="metric"><span class="k">斜率 α</span><span class="v" id="fitSlope">—</span></div>
+        <div class="metric"><span class="k">截距 β</span><span class="v" id="fitInter">—</span></div>
+        <div class="metric"><span class="k">决定系数 R²</span><span class="v" id="fitR2">—</span></div>
+        <div class="metric"><span class="k">RMSE / mag</span><span class="v" id="fitRMSE">—</span></div>
+        <div class="metric"><span class="k">残差 σ / mag</span><span class="v" id="fitSigma">—</span></div>
+      </div>
+      <div class="tablewrap">
+        <h3>随库标定参数对照（点击“载入”切换）</h3>
+        <table><thead><tr><th>口径</th><th>模式</th><th>样本</th><th>斜率</th><th>截距</th><th>R²</th><th>RMSE</th><th>操作</th></tr></thead><tbody id="fitRows"></tbody></table>
+        <div class="note">截距均已减去 LMC 距离模数 18.477。G 与 W 的斜率、截距不能交叉代入；多模式主层按基频优先规则测距，不单独伪造一条多模式关系。</div>
       </div>
     </section>
 
-    <section class="charts-row">
-      <div class="chart-panel">
-        <div class="cap"><b>距离分布：改正前 vs 改正后</b><span>主层 <span id="rNMain2">—</span> 颗 · 2 kpc 分箱</span></div>
-        <div id="distCmp"></div>
+    <section class="analysis" id="distance-analysis">
+      <div class="section-head">
+        <div><h2>距离差异分析</h2><p>按模式、银纬和质量标记筛选。点击逐颗散点可打开单星档案；纵轴裁剪只用于读图，不改变筛选统计。</p></div>
+        <span class="scope">Δd = dG − dW · AG,eq = 5 log₁₀(dG/dW)</span>
       </div>
-      <div class="chart-panel">
-        <div class="cap"><b>逐颗距离收缩幅度</b><span>横轴改正后 d · 纵轴改正前 d · 颜色为 |b|</span></div>
-        <div id="ratioScatter"></div>
+      <div class="toolbar" aria-label="距离分析筛选">
+        <label class="control"><span>主层模式</span><select id="distMode"><option value="all">全部模式</option><option value="FUNDAMENTAL">基频</option><option value="FIRST_OVERTONE">一阶泛音</option><option value="MULTI">多模式</option></select></label>
+        <label class="control"><span>银纬范围</span><select id="latFilter"><option value="all">全部银纬</option><option value="low">|b| &lt; 5°</option><option value="mid">5° ≤ |b| &lt; 15°</option><option value="high">|b| ≥ 15°</option></select></label>
+        <label class="control"><span>质量与距离</span><select id="qualityFilter"><option value="reliable">可靠距离 · dW &lt; 100 kpc</option><option value="all">全部源</option><option value="nofill">排除色指数补值</option><option value="low">仅低可靠 · dW ≥ 100 kpc</option></select></label>
+        <label class="control"><span>银纬图纵轴</span><select id="distMetric"><option value="dratio">距离比 dG/dW</option><option value="ag">等效消光 AG,eq</option><option value="dd">距离差 Δd</option></select></label>
+        <span class="status" id="distCount" aria-live="polite">—</span>
+      </div>
+      <div class="charts-row">
+        <div class="chart-panel"><div class="cap"><b>距离分布：改正前 vs 改正后</b><span>2 kpc 分箱 · 尾部单列</span></div><div id="distCmp"></div></div>
+        <div class="chart-panel"><div class="cap"><b>逐颗距离对照</b><span>对数坐标 · 点击散点查看档案</span></div><div id="ratioScatter"></div></div>
+      </div>
+      <div class="distance-lower">
+        <div class="chart-panel"><div class="cap"><b>银纬与改正幅度</b><span id="latCap">纵轴显示 1–99 分位范围</span></div><div id="latitudePlot"></div></div>
+        <div class="tablewrap"><h3>分模式距离统计</h3><table><thead><tr><th>模式</th><th>N</th><th>dG 中位</th><th>dW 中位</th><th>距离比</th><th>AG 中位</th><th>&gt;100 kpc</th></tr></thead><tbody id="modeRows"></tbody></table><div class="note">统计基于全主层，不受上方筛选影响，便于检查筛选子集与全样本的差异。</div></div>
       </div>
     </section>
 
-    <section class="tablewrap">
-      <h2>两套标定的拟合参数（LMC · DCEP · 距离模数 18.477）</h2>
-      <table>
-        <thead>
-          <tr><th>口径</th><th>模式</th><th>样本</th><th>斜率</th><th>截距</th><th>R²</th></tr>
-        </thead>
-        <tbody id="fitRows"></tbody>
-      </table>
-      <div class="note">
-        截距为「log P = 0 处的内禀星等」（已减距离模数），因此直线写作 <code>M = 斜率·log₁₀P + 截距</code>。
-        W 口径的斜率比 G 口径更陡，是因为 W 同时消掉了红化带来的额外离散；两条线不能互相代入。
+    <section class="analysis" id="case-analysis">
+      <div class="section-head"><div><h2>典型个例与单星档案</h2><p>个例由明确规则自动选出，也可从距离散点点击任意恒星。所有数值均来自逐星数据，不用手工编造示例。</p></div><span class="scope">source_id 可回溯</span></div>
+      <div class="case-workbench">
+        <div class="case-list" id="caseButtons" aria-label="典型个例"></div>
+        <article class="inspector" aria-live="polite">
+          <div class="inspector-head"><div><h3 id="caseSid">—</h3><p id="caseReason">选择左侧个例或点击距离散点。</p></div><span class="badge" id="caseBadge">未选择</span></div>
+          <div class="case-grid">
+            <div class="case-fields">
+              <div class="field"><div class="k">模式 / 测距采用关系</div><div class="v" id="caseMode">—</div></div>
+              <div class="field"><div class="k">周期 P / d</div><div class="v" id="caseP">—</div></div>
+              <div class="field"><div class="k">银经 l / 银纬 b</div><div class="v" id="caseLb">—</div></div>
+              <div class="field"><div class="k">G / mag</div><div class="v" id="caseG">—</div></div>
+              <div class="field"><div class="k">BP−RP / mag</div><div class="v" id="caseColor">—</div></div>
+              <div class="field"><div class="k">W / mag</div><div class="v" id="caseW">—</div></div>
+              <div class="field"><div class="k">改正前 dG / kpc</div><div class="v" id="caseDG">—</div></div>
+              <div class="field"><div class="k">改正后 dW / kpc</div><div class="v" id="caseDW">—</div></div>
+              <div class="field"><div class="k">距离差 Δd / kpc</div><div class="v" id="caseDelta">—</div></div>
+              <div class="field"><div class="k">距离比 dG/dW</div><div class="v" id="caseRatio">—</div></div>
+              <div class="field"><div class="k">等效消光 AG,eq / mag</div><div class="v" id="caseAg">—</div></div>
+              <div class="field"><div class="k">光度 [Fe/H] / dex</div><div class="v" id="caseFeh">—</div></div>
+              <div class="field case-wide"><div class="k">质量说明</div><div class="v" id="caseQuality">—</div></div>
+            </div>
+            <div><div class="cap"><b>前后距离对照</b><span>对数坐标</span></div><div id="casePlot"></div></div>
+          </div>
+          <div class="case-actions"><a id="caseRelation" href="relation.html">在恒星演示中按此参数查看 →</a><span class="note">演示值为教学缩放，不替代正式测距。</span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="analysis" id="sensitivity-analysis">
+      <div class="section-head"><div><h2>金属丰度零点敏感性</h2><p>补充此前“只声明、不展示影响”的不足。这里测试距离模数零点偏移，不把不确定的丰度项伪装成逐星改正。</p></div><span class="scope">敏感性实验 · 不写回主层距离</span></div>
+      <div class="sensitivity">
+        <div class="sensitivity-copy">
+          <p>LMC 与银河系的金属丰度不同，可能带来约 0.03–0.13 mag 的零点系统差。拖动 Δμ，观察当前距离筛选子集的整体变化。</p>
+          <label for="muOffset">距离模数零点偏移 Δμ</label>
+          <input id="muOffset" type="range" min="-0.13" max="0.13" step="0.01" value="0">
+          <div class="range-value" id="muOffsetVal">+0.00 mag</div>
+          <div class="sens-readout">
+            <div class="stat"><div class="k">调整后 dW 中位</div><div class="v" id="sensMed">—</div></div>
+            <div class="stat"><div class="k">16–84 分位 / kpc</div><div class="v" id="sensRange">—</div></div>
+            <div class="stat"><div class="k">调整后 &gt;100 kpc</div><div class="v" id="sensLow">—</div></div>
+            <div class="stat"><div class="k">相对距离变化</div><div class="v" id="sensFactor">—</div></div>
+          </div>
+          <div class="note">计算为 <code>d′ = dW × 10^(Δμ/5)</code>。±0.03 mag 约对应 ±1.4%，±0.13 mag 约对应 ±6.2%。这不是金属丰度测量或逐星改正。</div>
+        </div>
+        <div class="chart-panel"><div class="cap"><b>零点偏移对距离统计的影响</b><span>蓝线：中位距离 · 橙线：低可靠源数量</span></div><div id="sensitivityPlot"></div></div>
       </div>
     </section>
   </div>
 
   <footer>
-    <b>操作口径：</b>本页是「消光改正」的说明与验收页，不提供交互筛选；所有数字都由 <code>tools/prepare_data.py</code> 在重跑数据管线时写入 <code>data/cepheid_points.json</code> 的 <code>meta.reddening</code> 段，页面只读取、不再重算，因此三张页面看到的距离完全一致。
-    <b>W 的定义：</b><code>W = G − 1.90 (BP − RP)</code>，等效于在 (BP−RP, G) 平面上沿红化矢量取投影，使 W 与 A<sub>G</sub> 解耦；这是 Gaia DR3 造父样本标定采用的 Wesenheit 形式，系数不随本项目样本重新拟合。
-    <b>局限一（金属丰度）：</b>LMC 与银河系的金属丰度不同，周光关系的零点存在约 0.03–0.13 mag 的系统差（对应距离 1.5%–6%），本项目不改正，只在口径中声明；W 只解决消光，不解决丰度。表内金属丰度为光变曲线傅里叶参数反演的光度估计，[Fe/H] 低于 −0.3 dex 时不可靠，故不用于逐星改正。
-    <b>局限二（色指数补值）：</b>主层 <span id="rFillN2">—</span> 颗（<span id="rFillPct">—</span>%）缺 BP/RP，按同模式色指数中位补值后再算 W，这部分的距离误差约 ±20%，已在样本计数中单列。
-    <b>局限三（残留离群）：</b>改正后仍有 <span id="rLowAfter">—</span> 颗落在 100 kpc 之外（改正前 <span id="rLowBefore">—</span> 颗），尾部最远一颗达 Mpc 量级、色指数异常，属混源或测光异常；本项目只做灰色低可靠标记，不做剔除，以免改动 <span id="rNMain3">—</span> 颗的样本口径。
-    <b>不改的部分：</b>近距层 <span id="rNNear">—</span> 颗距离来自视差 <code>1000/π</code>，与消光无关；其周光图仍用观测 G 绘制（等效于未改正的「校正前」视角），用作本页结论的对照，不参与主层距离。
+    <b>口径边界：</b>主层距离始终使用 LMC 两模式 W 标定；页面上的周期范围复算与 Δμ 敏感性只用于分析，不改写 <code>main.d</code>。近距层 <span id="rNNear">—</span> 颗由视差独立测距，演示页现可在同一批近距样本上切换 G/W：<span id="nearFitNote">—</span>。它用于交叉校验，不替代 LMC 主层标定。
+    <b>数据限制：</b>缺 BP/RP 的 <span id="rFillN2">—</span> 颗（<span id="rFillPct">—</span>%）采用同模式中位补值；改正后仍有 <span id="rLowAfter">—</span> 颗大于 100 kpc。光度 [Fe/H] 仅在部分基频星有值，且 [Fe/H] &lt; −0.3 dex 不可靠，因此个例中只展示原值和可靠性，不参与距离重算。
   </footer>
 
   <script src="plotly.min.js"></script>

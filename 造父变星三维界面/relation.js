@@ -34,8 +34,14 @@
     { bv: 3.49, c: [233, 132, 72],  t: 4600 }
   ];
   var HOT = [226, 236, 255], WARM = [214, 128, 78];
-  // 近距层周光独立拟合（README 数据口径）：M_G = 斜率·log₁₀P + 截距
-  var PL_SLOPE = -1.927, PL_INTER = 0.128;
+  // 近距层同一批 884 颗样本的 G/W 独立拟合；切换口径时同步切换斜率和截距，禁止交叉代入。
+  var query = new URLSearchParams(window.location.search);
+  var plBand = query.get('band') === 'w' ? 'w' : 'g';
+  var NEAR_PL = window.CEPHEID_DATA && window.CEPHEID_DATA.meta ? window.CEPHEID_DATA.meta.near_pl : null;
+  function currentPL() {
+    if (NEAR_PL && NEAR_PL[plBand]) return NEAR_PL[plBand];
+    return plBand === 'w' ? { slope: -3.425895, intercept: -2.774007 } : { slope: -1.927291, intercept: 0.128247 };
+  }
 
   var state = { bv: 1.67, M: -1.96, P: 5.41, d: 4.37, flow: 1, phase: 0, rot: 0, preset: PRESETS[1], plLock: false, derivedR: 45 };
 
@@ -55,15 +61,22 @@
   // ---- 周光关系散点图（迁移自主页）：近距样本绿点 + 黄色拟合线，白点跟随当前恒星 ----
   var plGraph = $('plPlot');
   var plReady = false;
-  var plLogP = [], plMG = [];
+  var plLogP = [], plMG = [], plMByBand = { g: [], w: [] };
   (function initPLData() {
     var D = window.CEPHEID_DATA;
     var near = D && D.near;
     if (!near || !near.P) return;
     var relN = $('relNearN'); if (relN) relN.textContent = near.P.length;
     plLogP = near.P.map(function (p) { return Math.log10(p); });
-    plMG = near.G.map(function (g, i) { return g - 5 * Math.log10(Math.max(near.d[i], 1e-3) * 100); });
+    plMByBand.g = near.G.map(function (g, i) { return g - 5 * Math.log10(Math.max(near.d[i], 1e-3) * 100); });
+    plMByBand.w = near.G.map(function (g, i) {
+      var w = near.w ? near.w[i] : g - 1.90 * near.bprp[i];
+      return w - 5 * Math.log10(Math.max(near.d[i], 1e-3) * 100);
+    });
+    plMG = plMByBand[plBand];
     // 近距样本的分位数与主层点径所用的 meta.amp_range 不同。
+    // 用近距层真实的视星等振幅标定脉动幅度：取中位值作为「典型」振幅，
+    // 再让不同预设按各自的周期在区间内取值（见 ampOf）。
     if (near.amp && near.amp.length) {
       var a = near.amp.slice().sort(function (x, y) { return x - y; });
       var q = function (f) { return a[Math.min(a.length - 1, Math.floor((a.length - 1) * f))]; };
@@ -75,13 +88,15 @@
 
   function initPLPlot() {
     if (typeof Plotly === 'undefined' || !plGraph || !plLogP.length) return;
+    plMG = plMByBand[plBand];
+    var pl = currentPL();
     var lpMin = Math.min.apply(null, plLogP), lpMax = Math.max.apply(null, plLogP);
     var mgMin = Math.min.apply(null, plMG), mgMax = Math.max.apply(null, plMG);
     var traces = [
       { type: 'scatter', mode: 'markers', name: '近距层', x: plLogP, y: plMG,
         marker: { size: 5, color: 'rgba(57,185,138,0.8)', line: { width: 0 } }, hoverinfo: 'skip' },
       { type: 'scatter', mode: 'lines', name: '拟合线',
-        x: [lpMin, lpMax], y: [PL_SLOPE * lpMin + PL_INTER, PL_SLOPE * lpMax + PL_INTER],
+        x: [lpMin, lpMax], y: [pl.slope * lpMin + pl.intercept, pl.slope * lpMax + pl.intercept],
         line: { color: '#e6c35c', width: 2 }, hoverinfo: 'skip' },
       { type: 'scatter', mode: 'markers', name: '当前恒星', x: [], y: [],
         marker: { size: 11, color: '#ffffff', line: { color: '#e6c35c', width: 2 } }, hoverinfo: 'skip' }
@@ -93,11 +108,13 @@
       xaxis: { title: { text: 'log₁₀ 周期 / d', font: { size: 10 } },
                range: [Math.min(lpMin, Math.log10(state.P)) - 0.08, Math.max(lpMax, Math.log10(state.P)) + 0.08],
                gridcolor: '#1a2438', zerolinecolor: '#2b3a58' },
-      yaxis: { title: { text: '绝对星等 M_G / mag', font: { size: 10 } },
+      yaxis: { title: { text: (plBand === 'w' ? '绝对 Wesenheit 星等 M_W' : '绝对星等 M_G') + ' / mag', font: { size: 10 } },
                range: [Math.min(mgMin, state.M) - 0.6, Math.max(mgMax, state.M) + 0.6],
                gridcolor: '#1a2438', zerolinecolor: '#2b3a58' },
       annotations: [{ x: lpMax - 0.02, y: mgMax - 0.15,
-        text: '黄线 = 近距层独立拟合<br>M_G = −1.93 log₁₀P + 0.13', showarrow: false, align: 'right',
+        text: '黄线 = 近距层独立 ' + plBand.toUpperCase() + ' 拟合<br>M = ' + pl.slope.toFixed(3) + ' log₁₀P ' +
+          (pl.intercept >= 0 ? '+ ' : '− ') + Math.abs(pl.intercept).toFixed(3) + '<br>R² = ' + (pl.r2 === undefined ? '—' : pl.r2.toFixed(4)),
+        showarrow: false, align: 'right',
         font: { size: 9, color: '#e6c35c' }, xanchor: 'right', yanchor: 'top' }],
       showlegend: false
     };
@@ -118,9 +135,11 @@
     if (typeof Plotly === 'undefined' || !plModeGraph) return;
     var D = window.CEPHEID_DATA, C = D && D.pl_calib;
     if (!C || !C.fundamental || !C.overtone) return;
+    var band = $('modeBand').value;
     var FUND = '#4a86e8', OV = '#e08c3c';
     var FUND_DOT = 'rgba(74,134,232,0.72)', OV_DOT = 'rgba(224,140,60,0.72)';
-    var f = C.fundamental, o = C.overtone;
+    var f = band === 'w' ? C.w_fundamental : C.fundamental;
+    var o = band === 'w' ? C.w_overtone : C.overtone;
 
     function lineTrace(cb, color, name) {
       var lo = Math.min.apply(null, cb.logp), hi = Math.max.apply(null, cb.logp);
@@ -149,12 +168,12 @@
       font: { size: 10, color: '#93a3bd' },
       xaxis: { title: { text: 'log₁₀ 周期 / d', font: { size: 10 } },
                range: [xMin - 0.08, xMax + 0.08], gridcolor: '#1a2438', zerolinecolor: '#2b3a58' },
-      yaxis: { title: { text: '绝对星等 M_G / mag', font: { size: 10 } },
+      yaxis: { title: { text: (band === 'w' ? '绝对 Wesenheit 星等 M_W' : '绝对星等 M_G') + ' / mag', font: { size: 10 } },
                range: [yMin - 0.6, yMax + 0.6], gridcolor: '#1a2438', zerolinecolor: '#2b3a58' },
       legend: { x: 1, xanchor: 'right', y: 1, yanchor: 'top', bgcolor: 'rgba(0,0,0,0)',
                 font: { size: 9, color: '#93a3bd' } },
       annotations: [{ x: 0.0, y: 0, xref: 'paper', yref: 'paper', xanchor: 'left', yanchor: 'bottom',
-        text: 'LMC 标定 · μ=18.477<br>基频 M = ' + f.slope.toFixed(2) + ' logP ' +
+        text: 'LMC 标定 · ' + band.toUpperCase() + ' · μ=18.477<br>基频 M = ' + f.slope.toFixed(2) + ' logP ' +
               (f.intercept >= 0 ? '+ ' : '− ') + Math.abs(f.intercept).toFixed(2) +
               ' · 泛音 M = ' + o.slope.toFixed(2) + ' logP ' +
               (o.intercept >= 0 ? '+ ' : '− ') + Math.abs(o.intercept).toFixed(2),
@@ -252,7 +271,8 @@
     var p = PRESETS[i];
     presetSel.value = String(i);
     state.preset = p;
-    state.bv = p.bv; state.M = p.M; state.P = p.P;
+    state.bv = p.bv; state.P = p.P;
+    state.M = plBand === 'w' ? plFromP(p.P) : p.M;
     syncPLControls();
     presetNote.textContent = '质量 ' + p.mass + ' M☉ · 半径 ' + p.radius + ' R☉（典型示意值）｜样本：BP−RP ' +
       p.bvR[0].toFixed(2) + '–' + p.bvR[1].toFixed(2) + ' · M ' + p.MR[0].toFixed(2) + '~' + p.MR[1].toFixed(2) +
@@ -262,17 +282,37 @@
   }
   presetSel.addEventListener('change', function () { applyPreset(Number(presetSel.value)); });
 
-  function plFromP(period) { return PL_SLOPE * Math.log10(period) + PL_INTER; }
+  function plFromP(period) {
+    var pl = currentPL();
+    return pl.slope * Math.log10(period) + pl.intercept;
+  }
+  function plFromM(magnitude) {
+    var pl = currentPL();
+    return Math.pow(10, (magnitude - pl.intercept) / pl.slope);
+  }
   function syncPLControls() {
     // 目录周期可能超出预设范围。锁定时让两个滑块的端点严格互为反算值。
     pSlider.min = Math.min(1.2, state.P);
     pSlider.max = Math.max(30, state.P);
     if (state.plLock) state.M = plFromP(state.P);
-    mSlider.min = state.plLock ? plFromP(pSlider.max) : Math.min(-4, state.M);
-    mSlider.max = state.plLock ? plFromP(pSlider.min) : Math.max(1, state.M);
+    mSlider.min = state.plLock ? plFromP(Number(pSlider.max)) : Math.min(-4, state.M);
+    mSlider.max = state.plLock ? plFromP(Number(pSlider.min)) : Math.max(1, state.M);
     mSlider.value = state.M;
     pSlider.value = state.P;
   }
+  function updateBandLabels() {
+    $('mLabel').textContent = plBand === 'w' ? '绝对 Wesenheit 星等 M_W' : '绝对星等 M_G';
+    var pl = currentPL();
+    $('plLockLabel').textContent = '锁定周光关系（近距 ' + plBand.toUpperCase() + ' 独立拟合 M = ' +
+      pl.slope.toFixed(3) + '·log₁₀P ' + (pl.intercept >= 0 ? '+ ' : '− ') + Math.abs(pl.intercept).toFixed(3) + '）';
+  }
+  $('plBand').addEventListener('change', function () {
+    plBand = this.value;
+    state.M = plFromP(state.P);
+    syncPLControls();
+    updateBandLabels(); initPLPlot(); updateReadouts();
+  });
+  $('modeBand').addEventListener('change', initModePLPlot);
   plLock.addEventListener('change', function () {
     state.plLock = plLock.checked;
     syncPLControls();
@@ -281,7 +321,7 @@
   mSlider.addEventListener('input', function () {
     state.M = Number(mSlider.value);
     if (state.plLock) {
-      state.P = clamp(10 ** ((state.M - PL_INTER) / PL_SLOPE), +pSlider.min, +pSlider.max);
+      state.P = clamp(plFromM(state.M), Number(pSlider.min), Number(pSlider.max));
       pSlider.value = state.P;
     }
     updateReadouts();
@@ -466,12 +506,12 @@
   // 周光关系强相关，单独用 M 会让暗端几档挤在同一个值上（实测金黄与橙红会
   // 一起触底成 0.23），这在演示页上表现为「换了类型但曲线没变」，正是原来
   // 硬编码 0.40 的同一个毛病换了个形式。
-  // 用近距样本 PL_SLOPE / PL_INTER 对应的 P 区间定标，超出区间两端夹取。
+  // 用近距样本当前口径拟合对应的 P 区间定标，超出区间两端夹取。
   var AMP_LOG_P_LO = Math.log10(1.5), AMP_LOG_P_HI = Math.log10(40);
   function ampOf(m, P) {
     if (state.catalogAmp != null) return state.catalogAmp;
     if (!(AMP_HI > AMP_LO)) return AMP_MAG;
-    var lp = (P && P > 0) ? Math.log10(P) : Math.log10(1.5) + (M_REF - m) / PL_SLOPE;
+    var lp = (P && P > 0) ? Math.log10(P) : Math.log10(1.5) + (M_REF - m) / currentPL().slope;
     var t = clamp((lp - AMP_LOG_P_LO) / (AMP_LOG_P_HI - AMP_LOG_P_LO), 0, 1);
     return AMP_LO + t * (AMP_HI - AMP_LO);
   }
@@ -559,35 +599,65 @@
 
   // ---- 启动 ----
   initTempBar();
-  applyPreset(1);
-  // 从档案读取目录值，始终以字符串匹配 19 位 Gaia ID。
-  const query = new URLSearchParams(location.search);
-  const layerName = query.get('layer');
-  const sample = ['main', 'near'].includes(layerName) && window.CEPHEID_DATA?.[layerName];
-  const row = sample ? sample.sid.indexOf(query.get('sid')) : -1;
+  $('plBand').value = plBand;
+  $('modeBand').value = plBand;
+  var initialPreset = 1;
+  if (query.has('bv') && Number.isFinite(Number(query.get('bv')))) {
+    var targetBV = Number(query.get('bv'));
+    var bestDistance = Infinity;
+    PRESETS.forEach(function (p, i) {
+      var distance = Math.abs(p.bv - targetBV);
+      if (distance < bestDistance) { bestDistance = distance; initialPreset = i; }
+    });
+  }
+  applyPreset(initialPreset);
+
+  // 从三维档案读取目录值，始终以字符串匹配 Gaia ID；同时兼容消光页显式参数。
+  var layerName = query.get('layer');
+  var sample = ['main', 'near'].includes(layerName) && window.CEPHEID_DATA ? window.CEPHEID_DATA[layerName] : null;
+  var row = sample && query.has('sid') ? sample.sid.indexOf(String(query.get('sid'))) : -1;
   if (row >= 0) {
-    const color = sample.bprp?.[row];
+    var color = sample.bprp && sample.bprp[row];
     if (Number.isFinite(color)) {
       applyPreset(color < 1.3 ? 0 : color < 2 ? 1 : color < 3.2 ? 2 : 3);
       state.bv = color;
     }
     state.d = sample.d[row];
     state.P = sample.P[row];
-    state.M = sample.G[row] - 5 * Math.log10(state.d) - 10;
-    state.catalogAmp = sample.amp[row];
+    var distanceMod = 5 * Math.log10(Math.max(state.d, 1e-3) * 100);
+    var apparent = plBand === 'w'
+      ? (sample.w ? sample.w[row] : sample.G[row] - 1.90 * sample.bprp[row])
+      : sample.G[row];
+    state.M = apparent - distanceMod;
+    state.catalogAmp = sample.amp ? sample.amp[row] : null;
     syncPLControls();
     dSlider.min = Math.min(Number(dSlider.min), state.d);
     dSlider.max = Math.max(Number(dSlider.max), state.d);
     dSlider.value = state.d;
-    const note = document.createElement('div');
+    var note = document.createElement('div');
     note.id = 'catalogNote';
     note.textContent = 'Gaia DR3 ' + sample.sid[row] +
       (layerName === 'main' ? ' · 使用改正后距离，颜色为示意值。' : ' · 使用视差距离和目录色指数。') +
-      '初始周期和峰峰振幅来自目录，质量与半径为示意值。初始 M 由 G 与距离反推，未单独扣除 G 波段消光。';
+      '初始周期和峰峰振幅来自目录，质量与半径为示意值。当前 M 按 ' + plBand.toUpperCase() +
+      ' 与距离反推；G 未单独扣除消光，W 使用目录组合星等。';
     document.querySelector('.side').prepend(note);
-    updateReadouts();
-    updateTempMarker();
+  } else if (query.has('sid')) {
+    ['P', 'M', 'd', 'bv'].forEach(function (key) {
+      if (!query.has(key)) return;
+      var value = Number(query.get(key));
+      if (Number.isFinite(value)) state[key] = value;
+    });
+    syncPLControls();
+    dSlider.min = Math.min(Number(dSlider.min), state.d);
+    dSlider.max = Math.max(Number(dSlider.max), state.d);
+    dSlider.value = state.d;
+    var source = $('caseSource');
+    source.hidden = false;
+    source.textContent = '来自消光个例：Gaia DR3 ' + query.get('sid') + ' · 当前为 ' + plBand.toUpperCase() + ' 口径教学演示';
   }
+  updateBandLabels();
+  updateReadouts();
+  updateTempMarker();
   initPLPlot();
   initModePLPlot();
   try {

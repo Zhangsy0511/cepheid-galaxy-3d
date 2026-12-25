@@ -33,6 +33,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const out = [];
   const check = (name, cond, detail) => out.push((cond ? 'PASS ' : 'FAIL ') + name + (detail ? ' :: ' + detail : ''));
 
+  // 每次从全新页面开始，避免上一轮残留的切片或图层状态影响断言。
+  await send('Page.navigate', { url: 'http://127.0.0.1:7100/index.html' });
+  await sleep(1800);
+
   // A 初始状态
   const init = await ev(`(function(){
     var g3=document.getElementById('view3d'), gh=document.getElementById('subHist');
@@ -74,11 +78,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('Z 夸张 ×5', zB > zA && (capped ? ratio > 2 : Math.abs(ratio - 5) < 0.05),
         'off=' + zA + ' on=' + zB + ' ratio=' + ratio.toFixed(2) + (capped ? ' (已封顶 1.9)' : ''));
 
-  // E 视角预设：俯视（相机眼位为 EYE_SCALE=1.55 的归一化坐标，断言轴向后只检查量级）
+  // E 视角预设：俯视保留 0.002 弧度倾角以避免万向锁，X 分量约 0.0031。
   await ev(`document.getElementById('camTop').click();'ok'`);
-  await sleep(600);
+  await sleep(900);
   const e = await ev(`JSON.stringify(document.getElementById('view3d').layout.scene.camera.eye)`);
-  check('俯视预设', Math.abs(JSON.parse(e).x) < 1e-6 && Math.abs(JSON.parse(e).y) < 1e-6 && Math.abs(JSON.parse(e).z) > 1.4, 'eye ' + e);
+  check('俯视预设', Math.abs(JSON.parse(e).x) < 0.005 && Math.abs(JSON.parse(e).y) < 1e-6 && Math.abs(JSON.parse(e).z) > 1.4, 'eye ' + e);
 
   await ev(`document.getElementById('camSide').click();'ok'`);
   await sleep(600);

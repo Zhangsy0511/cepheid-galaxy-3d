@@ -1,0 +1,9 @@
+{
+  "name": "cepheid-galaxy-3d",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Gaia DR3 造父变星三维结构与周光—消光对照可视化",
+  "scripts": {
+    "dev": "node dev-server.js"
+  }
+}
