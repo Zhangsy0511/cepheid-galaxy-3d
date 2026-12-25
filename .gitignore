@@ -24,6 +24,7 @@ docedit_work/
 造父变星三维界面/tools/sun_presets.js
 造父变星三维界面/tools/test_*.js
 !造父变星三维界面/tools/test_controls.js
+!造父变星三维界面/tools/test_reddening.js
 
 # ===== cepheid_data：过程稿 / 审计记录 / 报告生成脚本（保留原始 CSV 与下载脚本） =====
 cepheid_data/*.txt
@@ -48,3 +49,4 @@ cepheid_data/write_summary.py
 # ===== 系统垃圾 =====
 Thumbs.db
 .DS_Store
+~$*.docx
