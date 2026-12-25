@@ -15,7 +15,7 @@ nav{gap:36px}
 button,a{font:inherit;color:#c1d1e5;text-decoration:none;background:none;border:0;cursor:pointer;padding:7px 0}
 button:hover,a:hover,button.active{color:white;text-shadow:0 0 12px #7edaff}
 #full,#home,#art{border:1px solid #a2c5e53d;border-radius:30px;padding:8px 16px;background:#05132666}
-#intro{top:26%;left:6%;pointer-events:none;width:min(365px,36vw);text-shadow:0 2px 12px #020716}
+#intro{top:24%;left:6%;pointer-events:none;width:min(335px,32vw);text-shadow:0 2px 12px #020716}
 small{font:12px ui-monospace,monospace;letter-spacing:2px;color:var(--ice)}
 h1{font-weight:500;font-size:clamp(42px,5.3vw,93px);margin:16px 0;letter-spacing:.11em;white-space:nowrap}
 p{color:#c4d4e8;line-height:1.95;letter-spacing:1px}
@@ -23,7 +23,7 @@ p{color:#c4d4e8;line-height:1.95;letter-spacing:1px}
 #fly{pointer-events:auto;border:1px solid #b7eaff88;padding:13px 24px;border-radius:30px;background:#12304caa;color:#def6ff;margin-top:10px;backdrop-filter:blur(10px)}
 #fly:hover{background:#24527b}
 footer{bottom:4%;font-size:13px}
-#options{gap:18px;color:#adbed5;margin-bottom:20px}
+#options{gap:18px;color:#adbed5;margin-bottom:10px}
 .help{margin-left:auto}
 #art[aria-pressed=true],#lab{color:var(--ice)}
 #stops{flex:1;justify-content:space-evenly}
@@ -52,8 +52,11 @@ strong{font-size:14px;gap:8px;letter-spacing:1px}
 #time{display:none}#options{margin-bottom:7px}#play{width:23px}
 small{font-size:10px}aside{top:12%;max-height:63vh}
 }
-header,#intro,#options {transition:opacity .6s,transform .6s}
-.flying header:not(:hover),.flying #options:not(:hover){opacity:.14}
+header,#intro,#options,#labBar {transition:opacity .6s,transform .6s}
+.flying header:not(:hover),.flying #options:not(:hover),.flying #labBar:not(:hover){opacity:.14}
+.morphing #intro{top:20%;width:min(335px,30vw)}
+.morphing #intro h1{font-size:clamp(26px,2.55vw,40px);letter-spacing:.06em;white-space:nowrap;line-height:1.2}
+.morphing #description{font-size:14.5px;min-height:0}
 .flying #intro {transform:translateY(-12%);opacity:.9}
 .flying #intro h1{font-size:clamp(32px,3vw,52px)}
 .flying #intro #fly{display:none}
@@ -67,3 +70,30 @@ header,#intro,#options {transition:opacity .6s,transform .6s}
 #estimate,#examplePin { color:#ffda98; font-variant-numeric:tabular-nums; }
 #estimate { font-size:16px; margin:8px 0; }
 @media(max-width:780px){ #estimate { font-size:12px; } }
+
+/* 空间形态变换、脉动星海与银河声化控件 */
+#labBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.capsule{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 12px;border:1px solid #a2c5e536;border-radius:999px;background:#0513268c;backdrop-filter:blur(10px)}
+.cap-label{font-size:11px;letter-spacing:1.5px;color:#8fb2d4;margin-right:2px;white-space:nowrap}
+.capsule button{padding:4px 10px;border-radius:999px;font-size:12px;color:#bfd2e8;white-space:nowrap;transition:background .2s,color .2s}
+.capsule button:hover{color:#fff;background:#163150aa;text-shadow:none}
+.capsule button.active,.capsule button[aria-pressed="true"]{color:#041524;background:var(--ice);text-shadow:none;font-weight:600}
+.capsule button.active:hover,.capsule button[aria-pressed="true"]:hover{color:#041524;background:#c5f1ff}
+#rateBtn,#sonarMode{border:1px solid #a2c5e540;background:#0b213b99;color:var(--ice);font-variant-numeric:tabular-nums}
+#morphSlider{width:clamp(72px,8vw,120px);height:3px;accent-color:var(--ice);cursor:pointer;margin:0 4px}
+.sep{width:1px;height:14px;background:#a2c5e533;margin:0 2px}
+#sonarReadout{font:11.5px ui-monospace,monospace;color:#ffda98;padding:0 4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.aside-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
+#hearStar{border:1px solid #a4e8ff66;border-radius:999px;padding:5px 12px;font-size:12px;color:var(--ice);background:#0d2844aa;white-space:nowrap}
+#hearStar:hover{background:#1b456dcc}
+.sky-tag{pointer-events:none;position:fixed;top:0;left:0;transform:translate(-50%,-50%);padding:2px 7px;border-radius:999px;background:#041122b8;border:1px solid #8ad8ff44;color:#bfeaff;font:11px ui-monospace,monospace;letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 4px #000}
+#skyTags[hidden]{display:none}
+@media(max-width:780px){
+  #labBar{gap:6px;margin-bottom:6px}
+  .capsule{padding:4px 8px;gap:4px;border-radius:14px;width:100%}
+  .cap-label{display:none}
+  .capsule button{font-size:11px;padding:3px 7px}
+  #morphSlider{flex:1;min-width:60px;width:auto}
+  #sonarReadout{max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:10.5px}
+  #skyTags .sky-tag{font-size:9.5px;padding:1px 5px}
+}

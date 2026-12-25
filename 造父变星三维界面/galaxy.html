@@ -20,15 +20,46 @@
   <button id="fly">▶　开始漫游</button>
 </section>
 <div id="examplePin" class="pin" hidden>目标星</div><div id="sun" class="pin">太阳</div><div id="center" class="pin">银心</div>
+<div id="skyTags" hidden>
+  <span class="sky-tag" data-tag="gc">银心方向 l=0°</span>
+  <span class="sky-tag" data-tag="l90">l=90°</span>
+  <span class="sky-tag" data-tag="l270">l=270°</span>
+  <span class="sky-tag" data-tag="ngp">北银极 +90°</span>
+  <span class="sky-tag" data-tag="sgp">南银极 −90°</span>
+  <span class="sky-tag" data-tag="antiL">反银心 180°</span>
+  <span class="sky-tag" data-tag="antiR">反银心 −180°</span>
+</div>
 <div id="cursor" hidden></div>
 <aside hidden>
   <button id="close">×</button><small>GAIA DR3</small>
   <h2></h2><p id="kind"></p><dl></dl>
   <canvas id="curve" width="520" height="128"></canvas>
   <p>单周期模拟光变　·　相位 0–1</p>
-  <a id="lab">观察这颗星的脉动 ↗</a>
+  <div class="aside-actions">
+    <button id="hearStar" type="button">♪ 试听脉动音高</button>
+    <a id="lab">观察这颗星的脉动 ↗</a>
+  </div>
 </aside>
 <footer>
+  <div id="labBar" aria-label="空间形态变换与脉动声化控制">
+    <div class="capsule" id="morphGroup">
+      <span class="cap-label">空间形态</span>
+      <button type="button" data-morph="0">① 2D天球</button>
+      <button type="button" data-morph="1">② 天球壳</button>
+      <button type="button" data-morph="2">③ 消光前3D</button>
+      <button type="button" data-morph="3" class="active">④ 真实银盘</button>
+      <input id="morphSlider" type="range" min="0" max="3" step="0.01" value="3" aria-label="二维天球到三维银河连续形变">
+      <button type="button" id="morphAuto" aria-pressed="false" title="自动连续演示从二维夜空到三维银河的重建形变">⇄ 演化</button>
+    </div>
+    <div class="capsule" id="pulseAudioGroup">
+      <button type="button" id="pulseBtn" aria-pressed="true">◉ 脉动星海</button>
+      <button type="button" id="rateBtn" title="切换恒星脉动时间倍率">5 天/秒</button>
+      <span class="sep"></span>
+      <button type="button" id="sonarBtn" aria-pressed="false">♪ 银河声化</button>
+      <button type="button" id="sonarMode" hidden title="切换银经环扫雷达与径向距离声纳">雷达: 银经</button>
+      <output id="sonarReadout" hidden></output>
+    </div>
+  </div>
   <div id="options">
     <button id="art" aria-pressed="true">✦　示意星尘</button>
     <span id="count"></span>
