@@ -2,6 +2,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const timeout = setTimeout(() => { console.error('FAIL 控件回归超时'); process.exit(1); }, 90000);
 function getJSON(url) {
   return new Promise((resolve, reject) => {
     http.get(url, (res) => { let d = ''; res.on('data', c => d += c); res.on('end', () => resolve(JSON.parse(d))); }).on('error', reject);
@@ -11,17 +12,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
   const list = await getJSON('http://127.0.0.1:9333/json/list');
-  const page = list.find(t => t.url && t.url.indexOf('index.html') >= 0);
+  const page = list.find(t => t.type === 'page' && new URL(t.url).pathname.endsWith('/index.html'));
+  if (!page) throw new Error('未找到 index.html，请先在调试端口 9333 打开三维结构探索页');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   let id = 0; const pending = {};
   ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && pending[m.id]) { pending[m.id](m); delete pending[m.id]; } });
   const send = (m, p) => new Promise(res => { const i = ++id; pending[i] = res; ws.send(JSON.stringify({ id: i, method: m, params: p })); });
-  await new Promise(r => ws.addEventListener('open', r));
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve);
+    ws.addEventListener('error', () => reject(new Error('CDP 连接失败')));
+  });
   const ev = async expr => {
     const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
     if (r.result && r.result.exceptionDetails) {
       const e = r.result.exceptionDetails;
-      return 'EXC:' + ((e.exception && e.exception.description) || e.text);
+      throw new Error((e.exception && e.exception.description) || e.text);
     }
     return r.result && r.result.result ? r.result.result.value : null;
   };
@@ -80,6 +85,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const e2 = await ev(`JSON.stringify(document.getElementById('view3d').layout.scene.camera.eye)`);
   check('侧视预设', Math.abs(JSON.parse(e2).x) < 1e-6 && JSON.parse(e2).y < -1.4, 'eye ' + e2);
 
+  // 先切预设再手动旋转，筛选重绘不能把相机退回预设。
+  const point = await ev(`(() => {
+    const r = view3d.getBoundingClientRect();
+    return {x:r.left + r.width * .6, y:r.top + r.height * .35};
+  })()`);
+  const drag = (type, i) => send('Input.dispatchMouseEvent', {
+    type, x:point.x + 10*i, y:point.y + 4*i, button:'left',
+    buttons:type === 'mouseReleased' ? 0 : 1, clickCount:1
+  });
+  await drag('mousePressed', 0);
+  for (let i = 1; i <= 8; i++) await drag('mouseMoved', i);
+  await drag('mouseReleased', 8);
+  await sleep(650);
+  const camera = () => ev('view3d._fullLayout.scene._scene.getCamera().eye');
+  const rotated = await camera();
+  await ev("showLow.click(); 'ok'");
+  await sleep(650);
+  const filtered = await camera();
+  check('切换图层保留旋转视角', Math.abs(rotated.x) > .01 &&
+    ['x','y','z'].every(k => Math.abs(rotated[k] - filtered[k]) < 1e-4),
+    JSON.stringify(rotated) + ' → ' + JSON.stringify(filtered));
+
   await ev(`document.getElementById('camOblique').click();'ok'`);
   await sleep(600);
 
@@ -100,11 +127,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   await sleep(1200);
   const f = await ev(`document.getElementById('selInfo').textContent`);
-  check('柱体点击筛选', /已选中/.test(f), (bar ? '点击 (' + Math.round(bar.x) + ',' + Math.round(bar.y) + ')' : '未找到柱体') + ' ; ' + f);
+  const binN = await ev(`[CEPHEID_DATA.main, CEPHEID_DATA.near].reduce((n,s) => n+s.d.filter(d=>d>=2 && d<3).length,0)`);
+  check('柱体点击筛选', f.includes('已选中 ' + binN + ' 颗'), f);
 
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(__dirname, 'shot_controls.png'), Buffer.from(shot.result.data, 'base64'));
 
+  // 在距离下限测试导览，默认示例星改正前为 11.559 kpc，改正后为 9.730 kpc。
+  await ev(`dmax.value=10; dmax.dispatchEvent(new Event('input',{bubbles:true})); 'ok'`);
+  await sleep(700);
+  const first = await ev(`tour.click(); pauseTour.click(); [source.textContent, archive.hidden, blend.value]`);
+  const third = await ev(`next.click(); next.click(); [source.textContent, archive.hidden, blend.value]`);
+  check('导览前后追踪同一颗星', first[0] && first[0] === third[0] && !first[1] && !third[1]
+    && first[2] === '0' && third[2] === '100', first[0] + ' → ' + third[0]);
+  const slice = await ev(`next.click(); next.click(); next.click();
+    [sectionTools.hidden, axis.value, Number(position.value), Number(widthKpc.value), sliceStats.textContent]`);
+  const inSlice = await ev(`[CEPHEID_DATA.main, CEPHEID_DATA.near].reduce((sum,s) =>
+    sum+s.x.filter((x,i)=>s.d[i]<=10 && Math.abs(8.15-x+8)<=2).length,0)`);
+  check('第六幕切片', !slice[0] && slice[1] === 'X' && slice[2] === -8 && slice[3] === 4 &&
+    (inSlice ? slice[4].startsWith(inSlice + ' 颗') : slice[4].includes('暂无样本')), JSON.stringify(slice));
+  await ev(`tour.click(); 'ok'`);
+  await ev(`dmax.value=40; dmax.dispatchEvent(new Event('input',{bubbles:true})); 'ok'`);
+  await sleep(700);
+  const count = await ev(`[CEPHEID_DATA.main, CEPHEID_DATA.near].reduce((sum,s) =>
+    sum+s.x.filter((x,i)=>s.d[i]<=40 && Math.abs(8.15-x+8)<=2).length,0)`);
+  const stats = await ev('sliceStats.textContent');
+  check('扩大距离上限后恢复片内样本', count > 0 && stats.startsWith(count + ' 颗'), stats);
+
   console.log(out.join('\n'));
+  clearTimeout(timeout);
   ws.close();
-})().catch(e => console.log('ERR', e.message));
+  process.exit(out.some(line => line.startsWith('FAIL')) ? 1 : 0);
+})().catch(e => { console.error('ERR', e.message); process.exit(1); });

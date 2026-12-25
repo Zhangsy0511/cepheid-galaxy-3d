@@ -165,7 +165,7 @@ header h1::before {
   #archive { right: 3vw; }
   #progress { width: 100%; }
   #sectionTools label { width: 100%; }
-  #sectionTools input { flex: 1; }
+  #sectionTools input[type="range"] { flex: 1; }
 }
 #orb {
   width: 58px; height: 58px; border-radius: 50%; margin: 20px auto;

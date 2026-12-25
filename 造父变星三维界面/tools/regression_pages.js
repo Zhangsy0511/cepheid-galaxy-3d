@@ -1,63 +1,123 @@
-// 单页无头回归：收集异常/报错，做就绪性检查并截图
-// 用法: node regression_pages.js <index.html|relation.html> <截图名.png>
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-function getJSON(url) {
-  return new Promise((resolve, reject) => {
-    http.get(url, (res) => { let d = ''; res.on('data', c => d += c); res.on('end', () => resolve(JSON.parse(d))); }).on('error', reject);
-  });
-}
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 用法：node regression_pages.js <index.html|relation.html|galaxy.html|reddening.html> <截图名.png>
+// 在独立的调试浏览器中运行，实验室断言会操作预设和滑块。
+const fs = require('node:fs');
+const path = require('node:path');
 
-(async () => {
-  const file = process.argv[2];
-  const shot = process.argv[3];
-  const list = await getJSON('http://127.0.0.1:9333/json/list');
-  const page = list.find(t => t.type === 'page' && t.url.includes(file)) || list.find(t => t.type === 'page');
-  if (!page) { console.log('NO_PAGE'); return; }
+// 这些函数在页面的默认执行环境运行。
+const checks = {
+  'index.html': () => {
+    const plots = ['view3d', 'subHist', 'subTop', 'subSide'].map(id => document.getElementById(id)._fullData.length);
+    const surfaces = view3d.data.filter(t => t.type === 'surface');
+    const paired = surfaces.every(t => t.legendgroup && view3d.data.some(p =>
+      p.type === 'scatter3d' && p.legendgroup === t.legendgroup));
+    const {main, near, meta} = window.CEPHEID_DATA;
+    return {ok: plots.every(n => n > 0) && surfaces.length > 0 && paired,
+      n: main.sid.length + near.sid.length, plots, low: meta.reddening.low_after};
+  },
+  'galaxy.html': () => {
+    const d = window.CEPHEID_DATA.main;
+    const rows = d.d.filter((v,i) => v <= 40 && d.flag[i] === 'ok').length;
+    const stops = document.querySelectorAll('#stops button').length;
+    const count = Number(document.getElementById('count').textContent.replace(/\D/g, ''));
+    const gl = !document.getElementById('sky').hidden && !!document.querySelector('#sky').width;
+    return {ok: gl && stops === 6 && count === rows && rows > 0, gl, stops, count};
+  },
+  'reddening.html': () => {
+    const rows = document.querySelectorAll('#fitRows tr').length;
+    const charts = ['distCmp','ratioScatter'].map(id => document.getElementById(id)._fullData.length);
+    const r = window.CEPHEID_DATA.meta.reddening;
+    const med = Number(document.getElementById('stMed').textContent);
+    return {ok: rows === 4 && charts.every(n => n === 2) && med === Number(r.dist_after_median.toFixed(2)),
+      med, low: r.low_after, rows, charts};
+  },
+  'relation.html': () => {
+    const gl = !!document.querySelector('#starMount canvas');
+    const opts = presetSel.options.length;
+    const pl = [plPlot._fullData.length, plMode._fullData.length];
+    return {ok: gl && opts === 4 && pl[0] === 3 && pl[1] === 4, gl, opts, pl};
+  }
+};
+
+function checkLock() {
+  if (!plLock.checked) plLock.click();
+  const matches = () => {
+    const logP = Math.log10(Number(pSlider.value));
+    const expected = -1.927 * logP + 0.128;
+    return Math.abs(Number(mSlider.value) - expected) < 1e-8 &&
+      Math.abs(plPlot.data[2].y[0] - expected) < 1e-8 &&
+      Math.abs(plPlot.data[2].x[0] - logP) < 1e-8;
+  };
+  for (const opt of presetSel.options) {
+    presetSel.value = opt.value;
+    presetSel.dispatchEvent(new Event('change'));
+    if (!matches()) return false;
+  }
+  for (const [slider, value] of [[mSlider,-4],[mSlider,1],[mSlider,-1.2],[pSlider,10]]) {
+    slider.value = value;
+    slider.dispatchEvent(new Event('input'));
+    if (!matches()) return false;
+  }
+  return true;
+}
+
+async function main() {
+  const [file, shot] = process.argv.slice(2);
+  if (!Object.hasOwn(checks, file) || !shot) throw new Error('请传入页面文件名与截图路径');
+  const list = await (await fetch('http://127.0.0.1:9333/json/list')).json();
+  const page = list.find(t => t.type === 'page' && new URL(t.url).pathname.endsWith('/' + file));
+  if (!page) throw new Error('未找到指定调试页面 ' + file);
   const ws = new WebSocket(page.webSocketDebuggerUrl);
-  let id = 0; const pending = {};
   const errors = [];
-  let ctxId = null;
+  const pending = new Map();
+  let id = 0;
   ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data);
-    if (m.id && pending[m.id]) { pending[m.id](m); delete pending[m.id]; }
-    if (m.method === 'Runtime.executionContextCreated') { ctxId = m.params.context.id; }
-    if (m.method === 'Runtime.exceptionThrown') {
-      const ed = m.params.exceptionDetails;
-      errors.push('EXC: ' + ((ed.exception || {}).description || ed.text));
-    } else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') {
-      errors.push('LOG: ' + m.params.entry.text);
-    } else if (m.method === 'Console.messageAdded' && m.params.message.level === 'error') {
-      errors.push('CONSOLE: ' + m.params.message.text);
+    const msg = JSON.parse(e.data);
+    if (pending.has(msg.id)) {
+      pending.get(msg.id)(msg);
+      pending.delete(msg.id);
+    }
+    if (msg.method === 'Runtime.exceptionThrown') {
+      const detail = msg.params.exceptionDetails;
+      errors.push(detail.exception?.description || detail.text);
+    } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
+      errors.push(msg.params.entry.text);
+    } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+      errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
     }
   });
-  const send = (m, p) => new Promise(res => { const i = ++id; pending[i] = res; ws.send(JSON.stringify({ id: i, method: m, params: p })); });
-  await new Promise(r => ws.addEventListener('open', r));
-  await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
-
-  const ev = async expr => {
-    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, contextId: ctxId || undefined });
-    if (r.result && r.result.exceptionDetails) return 'EXC:' + ((r.result.exceptionDetails.exception || {}).description || r.result.exceptionDetails.text);
-    return r.result && r.result.result ? r.result.result.value : null;
-  };
-
-  await sleep(3500);
-  const check = file === 'index.html'
-    ? `(function(){var D=window.CEPHEID_DATA;var ids=['view3d','subHist','subTop','subSide'];var plots=ids.map(function(id){var g=document.getElementById(id);return g&&g._fullData?g._fullData.length:0;});return {n:D.main.sid.length+D.near.sid.length, plots:plots, low:D.meta.reddening.low_after};})()`
-    : file === 'reddening.html'
-    ? `(function(){function tr(id){var g=document.getElementById(id);return g&&g._fullData?g._fullData.length:-1;}var R=window.CEPHEID_DATA.meta.reddening;return {med:R.dist_after_median, low:R.low_after, rows:document.querySelectorAll('#fitRows tr').length, charts:[tr('distCmp'),tr('ratioScatter')]};})()`
-    : `(function(){var m=document.getElementById('starMount');function tr(id){var g=document.getElementById(id);return g&&g._fullData?g._fullData.length:-1;}return {gl:!!(m&&m.querySelector('canvas')), opts:document.getElementById('presetSel').options.length, pl:[tr('plPlot'),tr('plMode')]};})()`;
-
-  const result = await ev(check);
-  const shotMsg = await send('Page.captureScreenshot', { format: 'png' });
-  const shotPath = path.isAbsolute(shot) ? shot : path.join(__dirname, shot);
-  fs.mkdirSync(path.dirname(shotPath), { recursive: true });
-  fs.writeFileSync(shotPath, Buffer.from(shotMsg.result.data, 'base64'));
-  console.log(file, '| CHECK:', JSON.stringify(result), '| ERRORS:', errors.length ? errors.join(' || ') : 'none');
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve);
+    ws.addEventListener('error', () => reject(new Error('CDP 连接失败')));
+  });
+  async function send(method, params = {}) {
+    const response = await new Promise(resolve => {
+      pending.set(++id, resolve);
+      ws.send(JSON.stringify({id, method, params}));
+    });
+    if (response.error) throw new Error(response.error.message);
+    return response.result;
+  }
+  async function evaluate(expression) {
+    const {result, exceptionDetails} = await send('Runtime.evaluate', {expression, returnByValue:true});
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+    return result.value;
+  }
+  await send('Runtime.enable');
+  await send('Log.enable');
+  await send('Page.enable');
+  while (!await evaluate("document.readyState === 'complete'")) {
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  await send('Runtime.evaluate', {expression:'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))', awaitPromise:true});
+  const result = await evaluate('(' + checks[file].toString() + ')()');
+  const screenshot = await send('Page.captureScreenshot', {format:'png'});
+  const dest = path.resolve(__dirname, shot);
+  fs.mkdirSync(path.dirname(dest), {recursive:true});
+  fs.writeFileSync(dest, Buffer.from(screenshot.data, 'base64'));
+  if (file === 'relation.html') result.lock = await evaluate('(' + checkLock.toString() + ')()');
+  console.log(file, '| CHECK:', JSON.stringify(result), '| ERRORS:', errors.join(' || ') || 'none');
   ws.close();
-  // ws.close() 只是发起关闭握手，Chrome 侧连接不会立刻释放，事件循环仍被占用，
-  // 脚本会挂住不退出（表现为「跑完了但一直不返回」）。显式退出。
-  process.exit(0);
-})().catch(e => console.log('ERR', e.message));
+  return result.ok && result.lock !== false && !errors.length;
+}
+setTimeout(() => { console.error('FAIL 页面回归超时'); process.exit(1); }, 40000);
+main().then(ok => process.exit(ok ? 0 : 1)).catch(e => { console.error('ERR', e.message); process.exit(1); });

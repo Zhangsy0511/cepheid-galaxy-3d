@@ -154,7 +154,7 @@
       <div class="block">
         <label class="title">绝对星等 M_G</label>
         <div class="row">
-          <input type="range" id="mSlider" min="-4" max="1" step="0.1" value="-1.96">
+          <input type="range" id="mSlider" min="-4" max="1" step="any" value="-1.96">
           <span class="val" id="mVal"></span>
         </div>
         <div class="range-note">样本范围 −5.48 ~ +3.50 mag（p5–p95：−3.62 ~ +0.71）；越负越亮</div>
@@ -163,7 +163,7 @@
       <div class="block">
         <label class="title">脉动周期 P</label>
         <div class="row">
-          <input type="range" id="pSlider" min="1.2" max="30" step="0.1" value="5.41">
+          <input type="range" id="pSlider" min="1.2" max="30" step="any" value="5.41">
           <span class="val" id="pVal"></span>
         </div>
         <div class="range-note">样本范围 1.17 ~ 70.80 d（p5–p95：2.82 ~ 21.84）</div>
@@ -186,7 +186,7 @@
       <div class="block">
         <label class="title">观测距离 d</label>
         <div class="row">
-          <input type="range" id="dSlider" min="0.3" max="17" step="0.1" value="4.37">
+          <input type="range" id="dSlider" min="0.3" max="17" step="any" value="4.37">
           <span class="val" id="dVal"></span>
         </div>
         <div class="range-note">样本范围 0.36 ~ 16.96 kpc，中位 4.37 kpc</div>
@@ -215,7 +215,7 @@
     <div class="guide">
     <b>距离模数：</b><code>m = M + 5·log₁₀(d/kpc) + 10</code>；视亮度相对 1 kpc 按平方反比 <code>(1/d)²</code> 衰减，盘面呈现亮度随视亮度同步减弱，远距离叠加轻微消光红化；距离只改变观测呈现，不改变恒星本身的表面温度、纹理与大小。
     </div>
-    <div class="guide"><b>脉动口径：</b>周期 P 内亮度按该星的光变幅度正弦变化（幅度取自近距层 amp 分布的 p5–p95 = 0.16–0.96 mag，按绝对星等在区间内定位，读数面板实时显示；不再是全样本共用的固定值），半径相对变化约 4%，表面色温同步小幅振荡；颜色由色指数 BP−RP 映射（蓝白偏热 → 橙红偏冷）。
+    <div class="guide"><b>脉动口径：</b>星等按周期 P 正弦变化，半振幅为读数中峰峰振幅的一半。档案星使用目录振幅，预设星按对数周期在近距层振幅的第 5 至第 95 百分位之间插值。半径相对变化约 4%，表面色温同步小幅振荡，颜色由色指数 BP−RP 映射（蓝白偏热 → 橙红偏冷）。
     </div>
     <div class="guide"><b>两模式对照：</b>右下图为 LMC 同距离标定样本，基频横轴用 <code>pf</code>、一阶泛音用实测 <code>p1_o</code>，两条拟合线各自独立；两样本共用距离模数 18.477，此处保留<b>未改正的 G 波段口径</b>，只作模式差异对照，不参与本页 M 与距离联动。三维页主层已改用 Wesenheit 消光改正口径（见「消光改正」页），两页的距离不能直接对比。
     </div>

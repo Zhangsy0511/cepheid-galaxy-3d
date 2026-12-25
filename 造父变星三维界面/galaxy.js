@@ -2,8 +2,21 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const sky = $('sky');
-  const data = window.CEPHEID_DATA.main;
-  const renderer = new THREE.WebGLRenderer({canvas:sky, antialias:true});
+  const data = window.CEPHEID_DATA?.main;
+  function unavailable(message) {
+    $('description').textContent=message;
+    $('fly').hidden=$('sun').hidden=$('center').hidden=true;
+    document.querySelector('footer').hidden=true;
+    sky.hidden=true;
+  }
+  if(!data?.sid?.length) return unavailable('星表未载入，请检查 data/cepheid_points.js。');
+  if(!window.THREE) return unavailable('三维渲染库未载入，请检查 three.min.js。');
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({canvas:sky, antialias:true});
+  } catch {
+    return unavailable('无法启动 WebGL。请开启浏览器硬件加速后刷新，或从顶部导航查看消光改正。');
+  }
   renderer.setClearColor(0x030711);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, .01, 2000);
@@ -98,11 +111,13 @@
     rgb.push(...modes[data.mode[i]][1]);
     sizes.push(5+Math.min(1,data.amp[i])*10);
   });
+  if(!rows.length) return unavailable('星表中没有符合 40 kpc 距离条件的主层样本。');
   const catalog=field(scene,xyz,rgb,sizes,1.45);
   const points=catalog.geometry.attributes.position;
   field(scene,[8.15,0,0,0,0,0],[1,.77,.35,1,.89,.72],[30,36],2);
   const pointAt=j=>vec(0,0,0).fromBufferAttribute(points,j);
-  const targetIndex=rows.findIndex(i=>data.sid[i]==='4316782057716383232');
+  // targetIndex 是渲染点下标，读取未筛选目录字段时必须使用 example。
+  const targetIndex=Math.max(0,rows.findIndex(i=>data.sid[i]==='4316782057716383232'));
   const example=rows[targetIndex];
 
   const sun=vec(8.15,0,0), center=vec(0,0,0);
@@ -121,7 +136,7 @@
   scene.add(plane);
   // 近景球体为脉动示意，表面由连续三维噪声绘制。
   const surface = new THREE.Mesh(new THREE.SphereGeometry(1,80,56),new THREE.ShaderMaterial({
-    uniforms:{clock:{value:0}},
+    uniforms:{clock:{value:0},brightness:{value:1}},
     vertexShader:`
       varying vec3 pos;
       varying vec3 n;
@@ -134,6 +149,7 @@
       varying vec3 pos;
       varying vec3 n;
       uniform float clock;
+      uniform float brightness;
       float hash(vec3 p){
         p=fract(p*.1031);
         p+=dot(p,p.yzx+33.33);
@@ -151,7 +167,7 @@
         float s=.4*noise(q)+.3*noise(q*3.)+.2*noise(q*7.)+.1*noise(q*18.);
         float edge=pow(1.-max(0.,normalize(n).z),2.);
         vec3 color=mix(vec3(1.,.35,.07),vec3(1.,.99,.81),smoothstep(.14,.8,s));
-        gl_FragColor=vec4(color*(1.-.25*edge)+vec3(.32,.12,.02)*edge,1.);
+        gl_FragColor=vec4((color*(1.-.25*edge)+vec3(.32,.12,.02)*edge)*brightness,1.);
       }`
   }));
 
@@ -220,7 +236,15 @@
   $('close').onclick=closeStar;
   $('art').onclick=()=>{art.visible=!art.visible;$('art').setAttribute('aria-pressed',art.visible)};
   $('home').onclick=()=>{resetOrbit();closeStar();chapter=-1;t=0;setPlay(false)};
-  $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+  $('full').hidden=!document.fullscreenEnabled;
+  $('full').onclick=async()=>{
+    try {
+      if(document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      $('full').textContent='全屏不可用';
+    }
+  };
   document.onfullscreenchange=()=>{$('full').textContent=document.fullscreenElement?'退出全屏':'⛶　全屏'};
   sky.onpointerdown=e=>{setPlay(false);sky.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,yaw,pitch}};
   sky.onpointermove=e=>{
@@ -234,6 +258,12 @@
     const moved=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);
     drag=null;
     if(moved>5)return;
+    // 按实际投影拾取近景球体，兼容缩放和手机视口的镜头偏移。
+    if(surface.visible){
+      const ray=new THREE.Raycaster();
+      ray.setFromCamera({x:2*e.clientX/width-1,y:1-2*e.clientY/height},camera);
+      if(ray.intersectObject(surface).length) return inspect(targetIndex);
+    }
     let best=16, hit=-1;
     rows.forEach((i,j)=>{
       if(catalog.geometry.attributes.diameter.array[j]===0)return;
@@ -242,8 +272,7 @@
       const dist=Math.hypot(v.x-e.clientX,v.y-e.clientY);
       if(dist<best){best=dist;hit=j}
     });
-    if(t<=10 && Math.hypot(e.clientX-width/2,e.clientY-height*.5)<height*.23)inspect(targetIndex);
-    else if(hit>=0)inspect(hit);else closeStar();
+    if(hit>=0)inspect(hit);else closeStar();
   };
   sky.onwheel=e=>{e.preventDefault();setPlay(false);zoom=Math.max(.07,Math.min(4,zoom*Math.exp(e.deltaY*.001)))};
   addEventListener('keydown',e=>{
@@ -325,7 +354,9 @@
     art.children[2].material.uniforms.gain.value=.022-.018*ease(49,51);
     surface.visible=landing>.55;
     if(surface.visible){
-      const phase=now*.001*tau/data.P[targetIndex];
+      const phase=now*.001*tau/data.P[example];
+      const flux=10**(-.2*data.amp[example]*Math.cos(phase));
+      surface.material.uniforms.brightness.value=.65+.35*flux;
       surface.material.uniforms.clock.value=now*.001;
       surface.rotation.y=now*.00009;
       surface.position.copy(pointAt(targetIndex));
@@ -346,5 +377,6 @@
     requestAnimationFrame(frame);
   }
   let last=performance.now();
+  document.addEventListener('visibilitychange',()=>{last=performance.now()});
   requestAnimationFrame(frame);
 })();
