@@ -130,6 +130,8 @@
   var gdTop = document.getElementById('subTop');
   var gdSide = document.getElementById('subSide');
   var selInfo = document.getElementById('selInfo');
+  const panButton = document.getElementById('panMode');
+  let panMode = false;
 
   var meta3d = [], metaHist = [], metaTop = [], metaSide = [];
   var view3d = window.CepheidView3D
@@ -309,7 +311,7 @@
         // 筛选、切片重绘时保留手动旋转与缩放，切换原点或预设时重置。
         camera: resetCamera ? presetCamera(S.cam) : currentCamera(),
         annotations: refAnnotations(),
-        dragmode: 'orbit'
+        dragmode: panMode ? 'pan' : 'orbit'
       }
     };
   }
@@ -777,7 +779,7 @@
     });
   }
 
-  // 柱状图：点击某一柱即选中该距离区间内的全部恒星
+  // 柱状图只从当前显示的系列中选星，Shift 追加到已有选择。
   // 只依赖公开信息：绘制区矩形（.bglayer rect.bg）与轴范围（gd.layout.xaxis.range），不再读 _fullLayout / p2l 这类私有接口
   function bindHistClick() {
     var down = null;
@@ -798,8 +800,10 @@
       if (b < 0 || b >= metaHist[0].ids.length) return;
       stopPlayback();
       closeArchive();
-      var set = new Set();
+      var set = e.shiftKey && S.sel ? new Set(S.sel) : new Set();
       metaHist.forEach(function (m) {
+        const visible = gdHist.data[m.ti].visible;
+        if (visible === false || visible === 'legendonly') return;
         var v = m.ids[b];
         if (Array.isArray(v)) v.forEach(function (id) { set.add(id); });
       });
@@ -894,6 +898,14 @@
   document.getElementById('camTop').addEventListener('click', function () { setCam('top'); });
   document.getElementById('camWarp').addEventListener('click', function () { setCam('warp'); });
   document.getElementById('camSide').addEventListener('click', function () { setCam('side'); });
+  panButton.addEventListener('click', function () {
+    panMode = !panMode;
+    if (view3d) view3d.setPanMode(panMode);
+    else Plotly.relayout(gd3d, { 'scene.dragmode': panMode ? 'pan' : 'orbit', 'scene.camera': currentCamera() });
+    panButton.setAttribute('aria-pressed', String(panMode));
+    panButton.classList.toggle('active', panMode);
+    document.getElementById('dragHint').textContent = panMode ? '拖动平移' : '拖动旋转';
+  });
 
   document.getElementById('clearSel').addEventListener('click', function () {
     S.sel = null;

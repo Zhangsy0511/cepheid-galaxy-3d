@@ -112,7 +112,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     JSON.stringify(rotated) + ' → ' + JSON.stringify(filtered));
 
   await ev(`document.getElementById('camOblique').click();'ok'`);
-  await sleep(600);
+  await sleep(900);
+
+  // 直接测量银心在画布上的位置，避免只检查模拟的 Plotly 相机参数。
+  const center = () => ev(`(() => {
+    const pin = document.querySelector('.gl3d-pin-gc').getBoundingClientRect();
+    const box = view3d.getBoundingClientRect();
+    return [pin.x - box.x, pin.y - box.y];
+  })()`);
+  const before = await center();
+  await ev("panMode.click(); 'ok'");
+  await drag('mousePressed', 0);
+  for (let i = 1; i <= 8; i++) await drag('mouseMoved', i);
+  await drag('mouseReleased', 8);
+  await sleep(500);
+  const moved = await center();
+  check('平移跟随指针', Math.abs(moved[0]-before[0]-80)<2 && Math.abs(moved[1]-before[1]-32)<2,
+    JSON.stringify(before) + ' → ' + JSON.stringify(moved));
 
   // F 柱体点击筛选（按坐标轴映射算出「3 kpc 柱」内部的像素位置，避免版面变动后固定坐标失效）
   const bar = await ev(`(function(){
@@ -133,6 +149,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const f = await ev(`document.getElementById('selInfo').textContent`);
   const binN = await ev(`[CEPHEID_DATA.main, CEPHEID_DATA.near].reduce((n,s) => n+s.d.filter(d=>d>=2 && d<3).length,0)`);
   check('柱体点击筛选', f.includes('已选中 ' + binN + ' 颗'), f);
+  const after = await center();
+  check('筛选后保持平移', Math.hypot(after[0]-moved[0], after[1]-moved[1]) < 1);
+  await ev("panMode.click(); 'ok'");
+
+  const clickBin = async (index, shift) => {
+    const pos = await ev(`(() => {
+      const r = subHist.querySelector('.bglayer rect.bg').getBoundingClientRect();
+      return {x:r.left + r.width * (${index} + 0.5) / subHist.data[0].x.length, y:r.bottom - 25};
+    })()`);
+    for (const type of ['mousePressed','mouseReleased']) {
+      await send('Input.dispatchMouseEvent', {...pos, type, button:'left', modifiers:shift ? 8 : 0, clickCount:1});
+    }
+    await sleep(450);
+    return ev('selInfo.textContent');
+  };
+  const sum = binN + await ev('subHist.data.reduce((n,t)=>n+t.y[4],0)');
+  const added = await clickBin(4, true);
+  check('Shift 追加并去重', added.includes('已选中 ' + sum + ' 颗') && await clickBin(4, true) === added, added);
+  const mainOnly = await ev("subHist.emit('plotly_legendclick',{curveNumber:1}); subHist.data[0].y[2]");
+  const visible = await clickBin(2, false);
+  check('点击柱体排除隐藏图层', visible.includes('已选中 ' + mainOnly + ' 颗'), visible);
+  await ev("subHist.emit('plotly_legendclick',{curveNumber:1}); 'ok'");
 
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(__dirname, 'shot_controls.png'), Buffer.from(shot.result.data, 'base64'));

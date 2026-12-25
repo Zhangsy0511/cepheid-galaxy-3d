@@ -82,7 +82,7 @@
     setText('rFillN2', fillN);
     setText('rFillPct', mainN ? (fillN / mainN * 100).toFixed(1) : '—');
     setText('stMed', fmt(RED.dist_after_median, 2));
-    setText('stMedFrom', '改正前 ' + fmt(RED.dist_before_median, 2) + ' kpc · 收缩 ' + fmt(RED.ratio_median, 2) + ' 倍');
+    setText('stMedFrom', '改正前 ' + fmt(RED.dist_before_median, 2) + ' kpc · 逐星距离比中位数 ' + fmt(RED.ratio_median, 2));
     setText('stAg', fmt(RED.ag_median, 2));
     setText('stAgRange', '16–84 分位 ' + fmt(RED.ag_p16, 2) + ' ~ ' + fmt(RED.ag_p84, 2) + ' mag');
     setText('stLow', RED.low_after);

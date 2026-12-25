@@ -96,4 +96,21 @@ header,#intro,#options,#labBar {transition:opacity .6s,transform .6s}
   #morphSlider{flex:1;min-width:60px;width:auto}
   #sonarReadout{max-width:140px;overflow:hidden;text-overflow:ellipsis;font-size:10.5px}
   #skyTags .sky-tag{font-size:9.5px;padding:1px 5px}
+  .morphing #intro{top:11%;width:88vw}
+  .morphing #description{font-size:12px}
+}
+/* 矮屏横向浏览时为底部时间轴和形态控件留出空间。 */
+@media(max-height:560px){
+  header{top:6px}
+  #intro,.morphing #intro,.flying #intro{top:48px;width:40vw;transform:none}
+  #intro small,.help{display:none}
+  #intro,.morphing #intro,.flying #intro{display:flex;flex-direction:column;align-items:flex-start;max-height:max(85px,calc(100vh - 220px));overflow:auto;pointer-events:auto}
+  #intro #description,#estimate{font-size:11px;line-height:1.4;min-height:0;margin:3px 0}
+  #intro #description,#estimate{order:1}
+  #intro h1,.morphing #intro h1,.flying #intro h1{font-size:clamp(18px,4vw,30px);margin:0}
+  #fly{padding:5px 10px;margin-top:5px}
+  footer{bottom:3px}
+  #options,#labBar{margin-bottom:3px}
+  #labBar{gap:3px}
+  #seek{margin:4px 0}
 }

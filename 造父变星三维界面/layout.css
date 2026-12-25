@@ -145,6 +145,7 @@ header h1::before {
 .gl3d-leg-item.off { opacity: 0.34; text-decoration: line-through; }
 .gl3d-pills {
   position: absolute; right: 12px; top: 12px; z-index: 4;
+  max-width: calc(100% - 170px);
   display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
   pointer-events: auto;
 }
@@ -160,7 +161,7 @@ header h1::before {
   background: rgba(14, 46, 70, 0.74); box-shadow: 0 0 12px rgba(94, 216, 255, 0.2);
 }
 .gl3d-zbadge {
-  position: absolute; right: 12px; top: 46px; z-index: 3;
+  position: absolute; right: 12px; bottom: 12px; z-index: 3;
   font-size: 11px; color: #ffda98; letter-spacing: .3px;
   padding: 4px 10px; border-radius: 8px;
   background: rgba(34, 24, 8, 0.72); border: 1px solid rgba(255, 206, 114, 0.38);

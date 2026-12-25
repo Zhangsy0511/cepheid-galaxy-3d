@@ -173,7 +173,7 @@
             '  vec2 uv = abs(gl_PointCoord * 2.0 - 1.0);' +
             '  float r = length(uv); if(r > 1.0) discard;' +
             '  float k = ' + (haze ? 'exp(-4.6 * r * r)' : 'exp(-65.0 * r * r) + 0.25 * exp(-10.0 * r * r)') + ';' +
-            '  gl_FragColor = vec4(vCol * k * gain, 1.0);' +
+            '  gl_FragColor = vec4(vCol, k * gain);' +
             '}'
         });
         var pts = new THREE.Points(g, mat);
@@ -327,7 +327,7 @@
         '  float halo = 0.42 * exp(-10.0 * r * r) + 0.18 * exp(-3.2 * r);' +
         '  float spike = 0.28 * exp(-46.0 * min(uv.x, uv.y) - 3.2 * r);' +
         '  vec3 hot = mix(vCol, vec3(1.0, 0.99, 0.94), clamp(core * 0.9, 0.0, 1.0));' +
-        '  gl_FragColor = vec4(hot * (core + halo + spike) * 1.45, 1.0);' +
+        '  gl_FragColor = vec4(hot, min(1.0, (core + halo + spike) * 1.45));' +
         '}'
     });
     var beaconGeom = new THREE.BufferGeometry();
@@ -779,12 +779,14 @@
 
     // ---------- 10. 鼠标交互：左键旋转、滚轮缩放、右键平移、双击复位、悬停与点选 ----------
     var drag = null;
+    var panMode = false;
     canvas.addEventListener('pointerdown', function (e) {
       cam.anim = null;
       canvas.setPointerCapture(e.pointerId);
       drag = {
         x: e.clientX, y: e.clientY, moved: 0,
         button: e.button,
+        pan: panMode || e.button === 2 || e.shiftKey,
         az: cam.az, el: cam.el,
         target: cam.target.clone()
       };
@@ -800,9 +802,9 @@
           hoverEl.hidden = true;
           reticleEl.hidden = true;
         }
-        if (drag.button === 2 || e.shiftKey) {
-          // 右键 / Shift 平移目标点
-          var panScale = cam.radius * 0.0014;
+        if (drag.pan) {
+          // 按目标平面的可视高度换算位移，让星图在不同窗口尺寸下跟随指针。
+          var panScale = 2 * cam.radius * Math.tan(camera.fov * Math.PI / 360) / state.height;
           var right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
           var up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
           cam.target.copy(drag.target).addScaledVector(right, -dx * panScale).addScaledVector(up, dy * panScale);
@@ -820,9 +822,9 @@
 
     canvas.addEventListener('pointerup', function (e) {
       if (!drag) return;
-      var moved = drag.moved;
+      var click = drag.button === 0 && drag.moved <= 3;
       drag = null;
-      if (moved <= 5) {
+      if (click) {
         var hit = pickAt(e.clientX, e.clientY, true);
         if (hit >= 0 && cb.onStarClick) {
           cb.onStarClick(state.items[hit].id);
@@ -965,6 +967,12 @@
     }
 
     // ---------- 12. 同步实时状态属性（供页面回归与控件断言读取真实 WebGL 状态） ----------
+    container.getSelectionStats = function () {
+      const flags = starGeom.getAttribute('selAttr').array;
+      const lit = flags.reduce((sum, flag) => sum + (flag > 0 ? 1 : 0), 0);
+      return { total: flags.length, lit, dim: starMat.uniforms.hasSel.value ? flags.length - lit : 0 };
+    };
+
     function syncTelemetry() {
       var traces = [];
       if (state.rawGroups) {
@@ -1101,6 +1109,9 @@
       },
       setCamera: function (kind) {
         setPreset(kind, true);
+      },
+      setPanMode: function (enabled) {
+        panMode = enabled;
       },
       setZExag: function (zexag) {
         state.zexag = zexag;

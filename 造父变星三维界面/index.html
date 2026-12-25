@@ -132,6 +132,7 @@
       <button id="camTop">俯视</button>
       <button id="camWarp">看翘曲</button>
       <button id="camSide">侧视</button>
+      <button id="panMode" aria-pressed="false" title="开启后拖动平移，再次点击恢复旋转">平移</button>
       <button id="clearSel">清除选择</button>
       <span id="selInfo">未选择</span>
     </div>
@@ -166,13 +167,13 @@
       <div class="panel">
         <div class="cap"><b>主视图 · 银道直角坐标（银心为原点）</b><span>X 朝向太阳 · Y 朝 l=90° · Z 指向北银极</span></div>
         <div id="view3d" class="plot"></div>
-        <div class="hint">点击星点查看档案 · 拖动旋转 · 滚轮缩放　<span id="blendNote">主层采用改正后距离，近距层采用视差距离</span></div>
+        <div class="hint">点击星点查看档案 · <span id="dragHint">拖动旋转</span> · 滚轮缩放　<span id="blendNote">主层采用改正后距离，近距层采用视差距离</span></div>
       </div>
     </section>
 
     <section class="pane subs">
       <div class="panel">
-        <div class="cap"><b>距离分布</b><span>点击柱体筛选</span></div>
+        <div class="cap"><b>距离分布</b><span>点击筛选 · Shift 追加</span></div>
         <div id="subHist" class="plot"></div>
       </div>
       <div class="panel">
